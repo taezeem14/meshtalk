@@ -287,13 +287,14 @@ void main() {
 
         await rA.start();
         await rB.start();
-        InMemoryMeshTransport.pairDirectly(tA, tB);
 
         final sent = await rA.sendTextMessage(
           recipientX25519PublicKey: idB.encryption.publicKey,
           text: 'Real libsodium over MeshRouter!',
         );
         expect(sent.isOk, isTrue);
+
+        InMemoryMeshTransport.pairDirectly(tA, tB);
         for (var i = 0; i < 6; i++) {
           await rA.drainEvents();
           await rB.drainEvents();
@@ -302,6 +303,15 @@ void main() {
 
         expect(received, hasLength(1));
         expect(received.single.body, 'Real libsodium over MeshRouter!');
+
+        // Trigger follow-up sync so B's queued signed delivery receipt returns to A.
+        await rB.syncConnectedPeers();
+        for (var i = 0; i < 6; i++) {
+          await rA.drainEvents();
+          await rB.drainEvents();
+          await Future<void>.delayed(Duration.zero);
+        }
+
         expect(receipts, hasLength(1));
         expect(receipts.single.ackedMsgIdHex, sent.valueOrNull!.msgIdHex);
       },
