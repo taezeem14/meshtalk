@@ -1,0 +1,91 @@
+name: Device Compatibility Report
+description: Report OEM battery-killer behavior, Bluetooth/Wi-Fi Direct quirks, or Nearby Connections issues on a specific Android device.
+title: "[Device Compat]: "
+labels:
+  - device-compatibility
+  - android
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form to report device-specific Nearby Connections, Bluetooth, Wi-Fi Direct, or OEM background-killing behavior (e.g., Samsung, Xiaomi/MIUI/HyperOS, OnePlus, Huawei, Oppo, Vivo, Pixel).
+
+  - type: input
+    id: manufacturer
+    attributes:
+      label: Manufacturer & Device Model
+      description: Exact hardware OEM and model name/number.
+      placeholder: "Xiaomi Redmi Note 13 Pro (2312DRA50G)"
+    validations:
+      required: true
+
+  - type: input
+    id: android_api
+    attributes:
+      label: Android Version & API Level
+      description: Android release and SDK/API level.
+      placeholder: "Android 14 (API 34)"
+    validations:
+      required: true
+
+  - type: input
+    id: rom
+    attributes:
+      label: ROM / OEM Firmware
+      description: Stock OEM skin version or custom ROM build.
+      placeholder: "HyperOS 1.0.8.0 (Global)"
+    validations:
+      required: true
+
+  - type: input
+    id: play_services
+    attributes:
+      label: Google Play Services Version
+      description: Installed Google Play Services version (or microG / none).
+      placeholder: "24.47.38"
+    validations:
+      required: false
+
+  - type: textarea
+    id: transport_behavior
+    attributes:
+      label: Bluetooth & Wi-Fi Direct / Nearby Connections Behavior
+      description: Describe peer discovery speed, connection stability, payload transfer reliability, and whether pairing with a different OEM device succeeds.
+      placeholder: |
+        - Peer discovery (BLE):
+        - Connection upgrade (Wi-Fi Direct / P2P):
+        - Payload transfer reliability:
+        - Peer device tested against:
+    validations:
+      required: true
+
+  - type: dropdown
+    id: background_survival
+    attributes:
+      label: Background Foreground-Service Survival
+      description: How long does the MeshTalk foreground relay service stay alive with the screen locked?
+      options:
+        - Survives reliably (> 30 min with screen off)
+        - Survives only after manual OEM battery exemption ("Unrestricted" / Auto-start)
+        - Throttled or killed after 5-15 minutes with screen off
+        - Killed immediately on screen off or app swipe
+        - Did not test background survival
+    validations:
+      required: true
+
+  - type: textarea
+    id: oem_workarounds
+    attributes:
+      label: OEM Battery Settings & Workarounds Tested
+      description: List any DontKillMyApp / battery optimization / autostart / lock-in-recents steps you tried and whether they helped.
+    validations:
+      required: false
+
+  - type: textarea
+    id: additional_notes
+    attributes:
+      label: Additional Observations or Redacted Logs
+      description: Any extra diagnostic details or redacted logcat snippets.
+      render: shell
+    validations:
+      required: false

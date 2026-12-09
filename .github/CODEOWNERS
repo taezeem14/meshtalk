@@ -1,0 +1,10 @@
+# Default repository owner
+* @taezeem14
+
+# Security-sensitive paths requiring explicit owner review
+/lib/core/crypto/ @taezeem14
+/lib/core/protocol/ @taezeem14
+/android/app/src/main/AndroidManifest.xml @taezeem14
+/.github/workflows/ @taezeem14
+/tools/ @taezeem14
+/SECURITY.md @taezeem14

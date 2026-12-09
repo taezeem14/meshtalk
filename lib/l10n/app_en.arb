@@ -1,0 +1,22 @@
+{
+  "@@locale": "en",
+  "appTitle": "MeshTalk",
+  "tagline": "Offline E2EE mesh messaging — no internet, no SIM, no servers",
+  "galleryTitle": "Design System Gallery",
+  "statusQueued": "Queued",
+  "statusRelayed": "Relayed",
+  "statusDelivered": "Delivered",
+  "statusExpired": "Expired",
+  "statusFailed": "Failed",
+  "peersNearby": "{count, plural, =0{No peers nearby} =1{1 peer nearby} other{{count} peers nearby}}",
+  "@peersNearby": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "safetyNumberTitle": "Safety Number",
+  "verifiedBadge": "Verified",
+  "unverifiedBadge": "Unverified"
+}
