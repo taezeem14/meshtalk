@@ -1,13 +1,24 @@
-/// Pure-Dart core library for MeshTalk.
-///
-/// This library MUST remain 100% platform-independent with zero Flutter or
-/// Android imports.
-library;
-
 export 'package:meshtalk/core/crypto/crypto_service.dart';
+export 'package:meshtalk/core/crypto/fake_crypto_service.dart';
 export 'package:meshtalk/core/interfaces/dedup_store.dart';
 export 'package:meshtalk/core/interfaces/mesh_transport.dart';
 export 'package:meshtalk/core/interfaces/repositories.dart';
+export 'package:meshtalk/core/models/envelope.dart';
+export 'package:meshtalk/core/models/inner_plaintext.dart';
+export 'package:meshtalk/core/models/peer_summary.dart';
+export 'package:meshtalk/core/models/sync_frame.dart';
+export 'package:meshtalk/core/protocol/envelope_codec.dart';
+export 'package:meshtalk/core/protocol/inner_plaintext_codec.dart';
+export 'package:meshtalk/core/protocol/protocol_constants.dart';
+export 'package:meshtalk/core/protocol/sync_frame_codec.dart';
+export 'package:meshtalk/core/routing/bloom_filter.dart';
+export 'package:meshtalk/core/routing/in_memory_dedup_store.dart';
+export 'package:meshtalk/core/routing/mesh_router.dart';
+export 'package:meshtalk/core/routing/rate_limiter.dart';
+export 'package:meshtalk/core/routing/relay_queue.dart';
+export 'package:meshtalk/core/sim/fake_mesh_network.dart';
+export 'package:meshtalk/core/sim/in_memory_transport.dart';
+export 'package:meshtalk/core/sync/sync_session.dart';
 export 'package:meshtalk/core/utils/clock.dart';
 export 'package:meshtalk/core/utils/feature_flags.dart';
 export 'package:meshtalk/core/utils/redacted_logger.dart';

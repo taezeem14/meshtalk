@@ -1,31 +1,30 @@
 # MeshTalk Project Status
 
-**Current Milestone:** Phase 0 — Project Scaffold, CI/CD, Threat Model & Documentation (Issue `#1`)  
+**Current Milestone:** Phase 1 Complete — Pure-Dart Mesh Core, Wire Protocol, Router & N-Node Simulator (Issue `#2`)  
 **Repository:** `https://github.com/taezeem14/meshtalk`  
 **Audit Status:** **UNAUDITED** (pre-1.0 experimental software)
 
 ---
 
-## 1. Phase 0 Completion Matrix
+## 1. Phase Completion Matrix
 
 ### Completed
-- Flutter `3.41.3` / Dart `^3.11.0` project scaffold (`meshtalk`, `dev.taezeem14.meshtalk`, `minSdk 26`, `targetSdk 36`, `compileSdk 36`, JDK 17).
-- Strict analyzer rules (`very_good_analysis` + `strict-casts`, `strict-inference`, `strict-raw-types`).
-- Android manifest hard baseline: no `android.permission.INTERNET`, `allowBackup="false"`, `fullBackupContent="false"`, `supportsRtl="true"`.
-- Localization scaffolding (`l10n.yaml` + ARB files for `en`, `ur`, `hi`, `ar`).
-- Release signing hookup in `android/app/build.gradle.kts` (reads `android/key.properties` when present; R8 minification & resource shrinking enabled).
-- Complete Phase 0 documentation suite (`README.md`, `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `CHANGELOG.md`, `docs/README.md`, `docs/ARCHITECTURE.md`, `docs/THREAT_MODEL.md`, `docs/PROTOCOL.md`, `docs/ROUTING.md`, `docs/TESTING.md`, `docs/DECISIONS.md`, `docs/STATUS.md`, `docs/screenshots/banner-placeholder.svg`).
-- GitHub roadmap issues `#1` through `#9` created.
+- **Phase 0 (PR #10, merged):** Flutter `3.41.3` / Dart `^3.11.0` scaffold (`dev.taezeem14.meshtalk`, `minSdk 26`, `targetSdk 36`), strict `very_good_analysis` lints, zero-`INTERNET` release manifest + CI verification, original adaptive vector launcher icon, full docs suite, CI/CD workflows (`ci.yml`, `build-apk.yml`, `nightly.yml`), GitHub issues `#1`–`#9`, repository topics, core interfaces, and dark-first Material 3 Design System + LTR/RTL/Light/Dark tests.
+- **Phase 1 (Issue `#2`, in PR):**
+  - Pure-Dart immutable models (`Envelope`, `InnerPlaintext`, `SyncFrame`, `PeerSummary`) with redacted `toString()` and zero Flutter/Android imports.
+  - Compact big-endian binary wire codecs (`envelope_codec.dart`, `inner_plaintext_codec.dart`, `sync_frame_codec.dart`) matching `docs/PROTOCOL.md` byte-for-byte with strict bounds checking and 2,500+ fuzz tests.
+  - Deterministic routing & anti-abuse primitives (`InMemoryDedupStore`, session-salted `MeshBloomFilter`, `PeerRateLimiter` with token-bucket + decaying misbehavior blocking, `InMemoryRelayStore` with priority ordering and non-eviction guarantee for own undelivered messages).
+  - Bidirectional `SyncSession` state machine (`HELLO -> INVENTORY (exact/Bloom) -> WANT -> ENVELOPE / ACK -> DONE`) and `MeshRouter` with signed delivery receipts.
+  - Deterministic N-node simulator (`FakeMeshNetwork` + `InMemoryMeshTransport`) passing all 7 Section 11 scenarios (A-B-C line + receipt return, partition heal, ring loop prevention, malicious relay tamper/replay/flood, storage-cap own-message preservation, expiry purge, and 50-node random mesh >= 90% delivery).
+  - **107/107 tests passing**; `lib/core/` line coverage **92.93%** (>= 90% threshold).
 
-### In Progress / Stubbed (Scheduled for Phases 1–7)
-- `lib/main.dart` — currently default Flutter starter scaffold (replaced with theme, `ProviderScope`, `go_router`, and design system shell in Phase 0/4).
-- `lib/core/` — Pure-Dart protocol codec, router, `FakeMeshNetwork` simulator (Phase 1, issue `#2`).
-- `lib/core/crypto/` — `libsodium` E2EE engine, key generation, QR payloads, Safety Numbers (Phase 2, issue `#3`).
-- `android/.../transport/` — Kotlin `MeshForegroundService` (`connectedDevice`) & Google Nearby Connections `P2P_CLUSTER` bridge (Phase 3, issue `#4`).
-- `lib/data/` & `lib/features/` — Drift + SQLCipher encrypted DB, Android Keystore bridge, and full UI screens (Phase 4, issue `#5`).
-- Binary Spray-and-Wait & adaptive power modes (Phase 5, issue `#6`).
-- Fuzzing, security hardening, full Urdu/Hindi/Arabic translation pass, accessibility audit (Phase 6, issue `#7`).
-- R8 optimization, reproducible signing checks, and `v0.1.0` APK release (Phase 7, issue `#8`).
+### Stubbed / Scheduled for Upcoming Phases
+- `lib/core/crypto/fake_crypto_service.dart` — **TEST-ONLY FAKE** used for Phase 1 simulation; real `libsodium` engine (`X25519`, `XChaCha20-Poly1305`, `Ed25519`, `BLAKE2b-256`, `Argon2id`) ships in Phase 2 (issue `#3`).
+- `android/.../transport/` — Kotlin `NearbyBridge.kt`, `MeshForegroundService.kt` (`connectedDevice`), and `PermissionHelper.kt` (Phase 3, issue `#4`).
+- `lib/data/` & `lib/features/` — Drift SQLite database, repositories, and full product UI screens (Phase 4, issue `#5`).
+- Binary Spray-and-Wait tuning, contact-history routing, adaptive power modes, OEM battery guide (Phase 5, issue `#6`).
+- App lock, panic wipe, encrypted backup, expanded fuzz campaign, full l10n & a11y pass (Phase 6, issue `#7`).
+- ProGuard/R8 tuning, APK size report, and `v0.1.0` release engineering (Phase 7, issue `#8`).
 
 ---
 
