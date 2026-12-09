@@ -1,6 +1,6 @@
 # MeshTalk Project Status
 
-**Current Milestone:** Phase 2 Complete — Libsodium E2EE Crypto, Identity Keystore, QR Contact Exchange & Safety Numbers (Issue `#3`)  
+**Current Milestone:** Phase 3 Complete — Android Kotlin Nearby Connections Transport, Foreground Service & Permission Bridge (Issue `#4`)  
 **Repository:** `https://github.com/taezeem14/meshtalk`  
 **Audit Status:** **UNAUDITED** (pre-1.0 experimental software)
 
@@ -11,15 +11,13 @@
 ### Completed
 - **Phase 0 (PR #10, merged):** Flutter `3.41.3` / Dart `^3.11.0` scaffold (`dev.taezeem14.meshtalk`, `minSdk 26`, `targetSdk 36`), strict `very_good_analysis` lints, zero-`INTERNET` release manifest + CI verification, original adaptive vector launcher icon, full docs suite, CI/CD workflows (`ci.yml`, `build-apk.yml`, `nightly.yml`), GitHub issues `#1`–`#9`, repository topics, core interfaces, and dark-first Material 3 Design System + LTR/RTL/Light/Dark tests.
 - **Phase 1 (PR #20, merged):** Pure-Dart models, compact binary wire codecs (`docs/PROTOCOL.md`) + 2,500+ fuzz inputs, `InMemoryDedupStore`, `MeshBloomFilter`, `PeerRateLimiter`, `InMemoryRelayStore`, `SyncSession`, `MeshRouter`, and `FakeMeshNetwork` passing all 7 Section 11 scenarios.
-- **Phase 2 (Issue `#3`, in PR):**
-  - Production `SodiumCryptoService` (`sodium 3.4.6` / `sodium_libs 3.4.6+4` `SodiumSumo`): X25519 (with all-zero low-order point check), XChaCha20-Poly1305-IETF AEAD, Ed25519, BLAKE2b-256, Argon2id, OS CSPRNG, and deterministic `SecureKey.dispose()` zeroization.
-  - `EnvelopeCrypto`: sealed-box + AAD-bound envelope encryption/decryption, inner Ed25519 signature binding `recipient_ik_enc_pub`, daily rotating `recipientTag` `{day-1, day, day+1}` window, and Argon2id + XChaCha20-Poly1305 passphrase-encrypted identity backup (`MTBK` binary format).
-  - `QrContactPayload`: canonical `meshtalk://v1/contact?ed=...&x=...&n=...` encoder/strict parser + symmetric 60-digit safety number fingerprints.
-  - `FlutterSecureKeyStore` (Android Keystore-backed `flutter_secure_storage` with `encryptedSharedPreferences: true`) + `InMemorySecureKeyStore` + `loadNativeSodium()`.
-  - Native `libsodium` RFC 7748 (X25519), RFC 8032 (Ed25519), BLAKE2b-256, XChaCha20-Poly1305 bit-flip tamper, and Argon2id test suite wired into Linux CI (`libsodium-dev`), plus log-redaction security tests.
+- **Phase 2 (PR #21, merged):** Production `SodiumCryptoService` (`sodium 3.4.6` / `sodium_libs 3.4.6+4`), `EnvelopeCrypto` (AAD-bound seal/open + Argon2id `MTBK` encrypted backup), `QrContactPayload`, `FlutterSecureKeyStore` (Android Keystore), and native `libsodium` RFC 7748/8032/BLAKE2b/AEAD/Argon2id CI tests.
+- **Phase 3 (Issue `#4`, in PR):**
+  - Android Kotlin transport wrapping Google Nearby Connections (`play-services-nearby:19.5.1`, `Strategy.P2P_CLUSTER`, service ID `dev.taezeem14.meshtalk.v1`): `NearbyBridge.kt` (simultaneous advertise/discover, adaptive power duty cycles, 8-peer cap, payload size guard, backoff/retry), `MeshForegroundService.kt` (`connectedDevice` foreground service type on API 34+, persistent peer-count notification), `PermissionHelper.kt` (Android 8–16 runtime permissions, Play Services check, OEM battery settings intent), `MeshBootReceiver.kt` (opt-in boot restart), and `MainActivity.kt` platform channel wiring.
+  - Explicit `<uses-permission android:name="android.permission.INTERNET" tools:node="remove" />` in `AndroidManifest.xml`, verified by CI merged-release manifest check.
+  - Dart `AndroidNearbyTransport`, `AndroidPermissionBridge`, `TransportFake`, feature-flagged `AlternativeTransportStub`, and 12 platform-channel + `TransportFake` parity tests.
 
 ### Stubbed / Scheduled for Upcoming Phases
-- `android/.../transport/` — Kotlin `NearbyBridge.kt`, `MeshForegroundService.kt` (`connectedDevice`), and `PermissionHelper.kt` (Phase 3, issue `#4`).
 - `lib/data/` & `lib/features/` — Drift SQLite database, repositories, and full product UI screens (Phase 4, issue `#5`).
 - Binary Spray-and-Wait tuning, contact-history routing, adaptive power modes, OEM battery guide (Phase 5, issue `#6`).
 - App lock, panic wipe, encrypted backup, expanded fuzz campaign, full l10n & a11y pass (Phase 6, issue `#7`).
