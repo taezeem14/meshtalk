@@ -1,5 +1,8 @@
 export 'package:meshtalk/core/crypto/crypto_service.dart';
+export 'package:meshtalk/core/crypto/envelope_crypto.dart';
 export 'package:meshtalk/core/crypto/fake_crypto_service.dart';
+export 'package:meshtalk/core/crypto/qr_contact_payload.dart';
+export 'package:meshtalk/core/crypto/sodium_crypto_service.dart';
 export 'package:meshtalk/core/interfaces/dedup_store.dart';
 export 'package:meshtalk/core/interfaces/mesh_transport.dart';
 export 'package:meshtalk/core/interfaces/repositories.dart';
