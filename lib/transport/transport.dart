@@ -1,7 +1,5 @@
-/// Transport layer entrypoint for MeshTalk.
-///
-/// Re-exports the pure-Dart `MeshTransport` interface and events; Phase 3 adds
-/// the Android Google Nearby Connections bridge and in-memory test fake here.
-library;
-
 export 'package:meshtalk/core/interfaces/mesh_transport.dart';
+export 'package:meshtalk/transport/alternative_transport_stub.dart';
+export 'package:meshtalk/transport/android_nearby_transport.dart';
+export 'package:meshtalk/transport/android_permission_bridge.dart';
+export 'package:meshtalk/transport/transport_fake.dart';
