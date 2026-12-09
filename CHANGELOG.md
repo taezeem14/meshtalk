@@ -8,6 +8,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Phase 4 persistence & full product UI:**
+  - 9-table Drift SQLite database (`lib/data/db/mesh_database.dart`) with WAL mode, foreign-key enforcement, indexes, and transactional wipe.
+  - `Drift*Repository` implementations, `UserDataExportService` (excluding relay blobs and private keys), `FullWipeService`, and lock-screen-redacted `LocalNotificationService`.
+  - Riverpod `MeshAppController`, `GoRouter` 4-tab navigation shell, and 14 screens covering onboarding, permissions, identity creation, QR pairing & 60-digit safety number verification, E2EE chat, live mesh status, OEM battery guide, developer log viewer, encrypted backup, and confirmed Panic Wipe.
+  - End-to-end 2-phone widget integration test (`test/features/app_flow_test.dart`) and live Drift SQLite tests.
+- **Phase 3 Android Nearby Connections transport:**
+  - Kotlin `NearbyBridge`, `MeshForegroundService` (`connectedDevice` type), `PermissionHelper` (Android 8–16), `MeshBootReceiver`, and `MainActivity` Method/EventChannel wiring.
+  - Dart `AndroidNearbyTransport`, `AndroidPermissionBridge`, `TransportFake`, and `AlternativeTransportStub` with platform-channel and parity tests.
+- **Phase 2 production libsodium cryptography:**
+  - `SodiumCryptoService` (`X25519`, `XChaCha20-Poly1305-IETF`, `Ed25519`, `BLAKE2b-256`, `Argon2id`), `EnvelopeCrypto` (AAD-bound seal/open + `MTBK` encrypted backup), `QrContactPayload`, `FlutterSecureKeyStore`, and native `libsodium` RFC 7748/8032 KAT tests.
+- **Phase 1 pure-Dart mesh core & simulator:**
+  - Binary wire codecs (`docs/PROTOCOL.md`) + fuzz tests, dedup store, Bloom filter, peer rate limiter, relay store, `SyncSession`, `MeshRouter`, and deterministic N-node `FakeMeshNetwork` simulator.
 - **Phase 0 project scaffold:**
   - Flutter `3.41.3` / Dart `^3.11.0` project setup (`meshtalk`, application ID `dev.taezeem14.meshtalk`, Android `minSdk 26`, `targetSdk 36`, `compileSdk 36`, JDK 17).
   - Strict static analysis via `very_good_analysis` (`strict-casts`, `strict-inference`, `strict-raw-types`).
