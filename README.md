@@ -19,7 +19,7 @@
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 [![GitHub Stars](https://img.shields.io/github/stars/taezeem14/meshtalk?style=social)](https://github.com/taezeem14/meshtalk/stargazers)
 
-> 🚧 **Heads up:** MeshTalk is currently in **Phase 0** (architecture, protocol specs, threat model, CI/CD & scaffold). Check [`docs/STATUS.md`](docs/STATUS.md) to see what's built and what's actively cooking.
+> 🚧 **Heads up:** MeshTalk `v0.1.0` (Phases 0–7) is feature-complete in code and automated CI (pure-Dart core, `libsodium` E2EE, Android Nearby Connections transport, Drift SQLite, Binary Spray-and-Wait, Biometric App Lock, 10,000+ fuzz tests, and 4-language RTL UI), **unaudited**, and awaiting physical multi-phone hardware field tests & maintainer release signing. Check [`docs/STATUS.md`](docs/STATUS.md) for the exact security review & release checklist.
 
 </div>
 
@@ -88,14 +88,14 @@ Here's the real talk on how store-and-forward works:
   - Per-contact delivery receipt toggle if you want tighter metadata privacy.
 - **🕸️ Mesh & Store-and-Forward Routing**
   - Automatic nearby discovery and anti-entropy sync over Bluetooth / Wi-Fi Direct (`P2P_CLUSTER`).
-  - v1 bounded epidemic routing (`8` hops, `24h` default TTL) upgrading to **Binary Spray-and-Wait** in Phase 5.
+  - Bounded epidemic routing (`8` hops, `24h` default TTL) **and** **Binary Spray-and-Wait** (Wait-phase `hopsLeft = 1` direct delivery) plus an opt-in strictly local contact-history heuristic.
   - Strict priority queue (`own undelivered > receipts > relayed`) — relay traffic will **never** evict your own unsent messages.
-  - Per-peer token-bucket rate limiter and misbehavior scoring to blunt casual spam/flooding.
-  - Adaptive power modes (`Active`, `Balanced`, `Battery Saver`) on an Android `connectedDevice` foreground service.
+  - Per-peer token-bucket rate limiter and misbehavior scoring persisted to `peer_stats` to blunt casual spam/flooding.
+  - Adaptive power modes (`Low`, `Balanced`, `Max reach`) with foreground pending-queue boost on an Android `connectedDevice` foreground service.
 - **🔒 Security & Privacy**
   - Hard OS-level guarantee: **NO `android.permission.INTERNET` permission** (verified in CI on the merged release manifest).
   - `libsodium` E2EE + detached Ed25519 signatures + AEAD header binding.
-  - Encrypted local database (Drift + SQLCipher) wrapped via Android Keystore, `allowBackup="false"`, optional app lock (PIN/biometric + Argon2id), and Panic Wipe.
+  - Local Drift SQLite (WAL mode) + Android Keystore-backed private key storage (`EncryptedSharedPreferences`), `allowBackup="false"`, Argon2id encrypted identity backup export/restore, biometric/PIN App Lock, and confirmed Panic Wipe.
   - Zero telemetry, zero analytics, zero crash uploaders, zero external font requests.
 - **🌍 UX, Accessibility & RTL-First Design**
   - Built from day one for **English (`en`)**, **Urdu (`ur`, RTL)**, **Hindi (`hi`)**, and **Arabic (`ar`, RTL)**.
