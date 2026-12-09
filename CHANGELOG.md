@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Phase 5 multi-hop routing & battery hardening:**
+  - Binary Spray-and-Wait engine (`SprayAndWaitPolicy`) with persistent `copiesLeft` binary splitting and privacy-preserving Wait-phase direct delivery (`hopsLeft = 1`).
+  - Opt-in local `ContactHistoryRouter` heuristic preserving strict 3-tier transmission priority (`ownUndelivered > receipt > relay`) without leaking contact lists in `HELLO`.
+  - `AdaptivePowerPolicy` wired to `WidgetsBindingObserver` lifecycle and pending outgoing queue for automatic foreground boost and background battery saving.
+  - `PeerStatsRepository` misbehavior and anonymous traffic persistence wired into `MeshRouter`, plus Settings toggles and Mesh Status routing/boost badges.
+  - 50-node mobility benchmark tests proving Spray-and-Wait reduces third-party relay storage while preserving >= 90% delivery.
 - **Phase 4 persistence & full product UI:**
   - 9-table Drift SQLite database (`lib/data/db/mesh_database.dart`) with WAL mode, foreign-key enforcement, indexes, and transactional wipe.
   - `Drift*Repository` implementations, `UserDataExportService` (excluding relay blobs and private keys), `FullWipeService`, and lock-screen-redacted `LocalNotificationService`.

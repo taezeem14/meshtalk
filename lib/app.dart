@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
@@ -29,7 +31,7 @@ class MeshTalkApp extends StatefulWidget {
   State<MeshTalkApp> createState() => _MeshTalkAppState();
 }
 
-class _MeshTalkAppState extends State<MeshTalkApp> {
+class _MeshTalkAppState extends State<MeshTalkApp> with WidgetsBindingObserver {
   static const List<Locale> supportedLocales = <Locale>[
     Locale('en'),
     Locale('ur'),
@@ -44,6 +46,7 @@ class _MeshTalkAppState extends State<MeshTalkApp> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _standaloneThemeMode = widget.initialThemeMode;
     _standaloneLocale = widget.initialLocale;
     final ctrl = widget.controller;
@@ -56,7 +59,17 @@ class _MeshTalkAppState extends State<MeshTalkApp> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final ctrl = widget.controller;
+    if (ctrl == null) return;
+    unawaited(
+      ctrl.setAppForeground(isForeground: state == AppLifecycleState.resumed),
+    );
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _router?.dispose();
     super.dispose();
   }

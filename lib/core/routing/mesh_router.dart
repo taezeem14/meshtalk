@@ -13,9 +13,11 @@ import 'package:meshtalk/core/protocol/envelope_codec.dart';
 import 'package:meshtalk/core/protocol/inner_plaintext_codec.dart';
 import 'package:meshtalk/core/protocol/protocol_constants.dart';
 import 'package:meshtalk/core/protocol/sync_frame_codec.dart';
+import 'package:meshtalk/core/routing/contact_history_router.dart';
 import 'package:meshtalk/core/routing/in_memory_dedup_store.dart';
 import 'package:meshtalk/core/routing/rate_limiter.dart';
 import 'package:meshtalk/core/routing/relay_queue.dart';
+import 'package:meshtalk/core/routing/spray_and_wait.dart';
 import 'package:meshtalk/core/sync/sync_session.dart';
 import 'package:meshtalk/core/utils/clock.dart';
 import 'package:meshtalk/core/utils/feature_flags.dart';
@@ -79,6 +81,10 @@ final class RouterMetrics {
   int duplicatesIgnored = 0;
   int rateLimitedFrames = 0;
   int storageFullRejections = 0;
+  int sprayAndWaitSkippedRelays = 0;
+  int waitPhaseDirectDeliveries = 0;
+  int totalWireBytesSent = 0;
+  int totalWireBytesReceived = 0;
 }
 
 /// Callback returning whether [senderEd25519PublicKey] is in our local contacts.
@@ -104,16 +110,28 @@ final class MeshRouter {
     PeerRateLimiter? rateLimiter,
     RedactedLogger? logger,
     FeatureFlags? featureFlags,
+    SprayAndWaitPolicy? sprayAndWaitPolicy,
+    ContactHistoryRouter? contactHistoryRouter,
+    this.peerStatsRepo,
     this.isKnownContact,
     this.resolveReceiptTarget,
     this.defaultMaxHops = ProtocolConstants.defaultMaxHops,
     this.defaultTtlMs = ProtocolConstants.defaultTtlMs,
-    this.defaultSprayCopies = 8,
+    this.defaultSprayCopies = SprayAndWaitPolicy.defaultInitialCopies,
   }) : dedupStore = dedupStore ?? InMemoryDedupStore(clock: clock),
        relayStore = relayStore ?? InMemoryRelayStore(clock: clock),
        rateLimiter = rateLimiter ?? PeerRateLimiter(clock: clock),
        logger = logger ?? RedactedLogger(clock: clock),
-       featureFlags = featureFlags ?? FeatureFlags.defaults;
+       featureFlags = featureFlags ?? FeatureFlags.defaults,
+       sprayAndWaitPolicy =
+           sprayAndWaitPolicy ??
+           SprayAndWaitPolicy(
+             initialCopies: defaultSprayCopies.clamp(
+               SprayAndWaitPolicy.minCopies,
+               SprayAndWaitPolicy.maxCopies,
+             ),
+           ),
+       contactHistoryRouter = contactHistoryRouter ?? ContactHistoryRouter();
 
   final IdentityKeyBundle identity;
   final MeshTransport transport;
@@ -124,6 +142,9 @@ final class MeshRouter {
   final PeerRateLimiter rateLimiter;
   final RedactedLogger logger;
   final FeatureFlags featureFlags;
+  final SprayAndWaitPolicy sprayAndWaitPolicy;
+  final ContactHistoryRouter contactHistoryRouter;
+  final PeerStatsRepository? peerStatsRepo;
   final ContactLookupFn? isKnownContact;
   final ReceiptRecipientResolver? resolveReceiptTarget;
   final int defaultMaxHops;
@@ -286,6 +307,12 @@ final class MeshRouter {
           return;
         }
         _connectedPeers.add(event.peerId);
+        if (featureFlags.enableContactHistoryRouting) {
+          contactHistoryRouter.recordEncounter(
+            event.peerId,
+            nowEpochMs: clock.nowEpochMs(),
+          );
+        }
         await _startSyncSession(event.peerId);
       case LinkDown():
         _connectedPeers.remove(event.peerId);
@@ -312,6 +339,7 @@ final class MeshRouter {
   }
 
   Future<void> _handleInboundBytes(String peerId, Uint8List rawBytes) async {
+    metrics.totalWireBytesReceived += rawBytes.length;
     if (rateLimiter.isBlocked(peerId)) {
       metrics.rateLimitedFrames++;
       await transport.disconnectPeer(peerId);
@@ -319,7 +347,11 @@ final class MeshRouter {
     }
     if (!rateLimiter.allowFrame(peerId, byteCost: rawBytes.length)) {
       metrics.rateLimitedFrames++;
-      rateLimiter.recordMisbehavior(peerId, 20, reason: 'rate_limit_exceeded');
+      await _recordPeerMisbehavior(
+        peerId,
+        20,
+        reason: 'rate_limit_exceeded',
+      );
       await _sendSyncFrames(
         peerId,
         const <SyncFrame>[ErrorFrame(SyncErrorCode.rateLimited)],
@@ -334,7 +366,7 @@ final class MeshRouter {
     final decoded = decodeSyncFrame(rawBytes);
     if (decoded case Err<SyncFrame, ProtocolFailure>(:final failure)) {
       metrics.envelopesRejected++;
-      rateLimiter.recordMisbehavior(peerId, 25, reason: failure.code);
+      await _recordPeerMisbehavior(peerId, 25, reason: failure.code);
       await _sendSyncFrames(
         peerId,
         const <SyncFrame>[ErrorFrame(SyncErrorCode.malformedFrame)],
@@ -400,7 +432,7 @@ final class MeshRouter {
     );
 
     if (step.misbehaviorPenalty > 0) {
-      rateLimiter.recordMisbehavior(
+      await _recordPeerMisbehavior(
         peerId,
         step.misbehaviorPenalty,
         reason: step.abortReason,
@@ -440,10 +472,8 @@ final class MeshRouter {
     List<String> requestedHexes,
   ) async {
     final nowMs = clock.nowEpochMs();
+    final candidates = <StoredRelayEnvelope>[];
     for (final msgIdHex in requestedHexes) {
-      if (!_connectedPeers.contains(peerId) || session.isTerminal) {
-        break;
-      }
       final stored = await relayStore.get(msgIdHex);
       if (stored == null || stored.expiresAtEpochMs <= nowMs) {
         continue;
@@ -451,27 +481,84 @@ final class MeshRouter {
       if (!stored.isOwnMessage && stored.hopsLeft <= 0) {
         continue;
       }
+      candidates.add(stored);
+    }
 
-      if (featureFlags.enableSprayAndWait &&
-          stored.copiesLeft <= 1 &&
-          !stored.isOwnMessage) {
-        continue;
+    final ordered = featureFlags.enableContactHistoryRouting
+        ? contactHistoryRouter.selectOutboundBatch(
+            candidates,
+            peerId: peerId,
+            maxBatchSize: ProtocolConstants.maxSyncBatchSize,
+            nowEpochMs: nowMs,
+          )
+        : candidates;
+
+    var sentInBatch = 0;
+    var bytesSentInBatch = 0;
+
+    for (final stored in ordered) {
+      if (!_connectedPeers.contains(peerId) || session.isTerminal) {
+        break;
+      }
+
+      var wireBytesToSend = stored.rawBytes;
+      var isWaitPhaseDirect = false;
+
+      if (featureFlags.enableSprayAndWait) {
+        final isWaitPhase = stored.copiesLeft <= 1;
+        final isReceiptBypass =
+            sprayAndWaitPolicy.alwaysRelayReceipts &&
+            stored.priority == RelayPriority.receipt;
+
+        if (isWaitPhase && !isReceiptBypass) {
+          // Wait phase: NEVER spawn new multi-hop relays. Send a final-hop
+          // direct-delivery envelope (`hopsLeft = 1`) so if this peer IS the
+          // recipient they still decrypt & deliver without announcing tags in
+          // HELLO, while non-recipients decrement to 0 and do not store/relay.
+          final decoded = decodeEnvelope(stored.rawBytes).valueOrNull;
+          if (decoded == null || decoded.hopsLeft <= 0) {
+            metrics.sprayAndWaitSkippedRelays++;
+            continue;
+          }
+          wireBytesToSend = encodeEnvelope(decoded.withHopsLeft(1));
+          isWaitPhaseDirect = true;
+        }
       }
 
       final sendResult = await _sendSyncFrames(
         peerId,
-        <SyncFrame>[EnvelopeFrame(stored.rawBytes)],
+        <SyncFrame>[EnvelopeFrame(wireBytesToSend)],
       );
       if (sendResult) {
         metrics.envelopesSent++;
-        if (featureFlags.enableSprayAndWait && stored.copiesLeft > 1) {
-          final remaining = stored.copiesLeft - (stored.copiesLeft ~/ 2);
-          final store = relayStore;
-          if (store is InMemoryRelayStore) {
-            await store.decrementCopies(msgIdHex, remaining);
-          }
+        sentInBatch++;
+        bytesSentInBatch += wireBytesToSend.length;
+        if (isWaitPhaseDirect) {
+          metrics.waitPhaseDirectDeliveries++;
+        } else if (featureFlags.enableSprayAndWait && stored.copiesLeft > 1) {
+          final split = sprayAndWaitPolicy.binarySplit(stored.copiesLeft);
+          await relayStore.updateCopiesLeft(
+            stored.msgIdHex,
+            split.retainedCopies,
+          );
         }
       }
+    }
+
+    if (sentInBatch > 0) {
+      if (featureFlags.enableContactHistoryRouting) {
+        contactHistoryRouter.recordEncounter(
+          peerId,
+          nowEpochMs: nowMs,
+          envelopesExchanged: sentInBatch,
+        );
+      }
+      await _recordPeerTraffic(
+        peerId,
+        nowEpochMs: nowMs,
+        bytesSentDelta: bytesSentInBatch,
+        envelopesRelayedDelta: sentInBatch,
+      );
     }
 
     final doneStep = session.markLocalDone();
@@ -485,7 +572,7 @@ final class MeshRouter {
     final decoded = decodeEnvelope(rawEnvelopeBytes);
     if (decoded case Err<Envelope, ProtocolFailure>(:final failure)) {
       metrics.envelopesRejected++;
-      rateLimiter.recordMisbehavior(peerId, 30, reason: failure.code);
+      await _recordPeerMisbehavior(peerId, 30, reason: failure.code);
       return;
     }
 
@@ -499,7 +586,7 @@ final class MeshRouter {
     );
     if (validated case Err<Envelope, ProtocolFailure>(:final failure)) {
       metrics.envelopesRejected++;
-      rateLimiter.recordMisbehavior(peerId, 30, reason: failure.code);
+      await _recordPeerMisbehavior(peerId, 30, reason: failure.code);
       await _sendSyncFrames(
         peerId,
         <SyncFrame>[
@@ -538,7 +625,7 @@ final class MeshRouter {
         return;
       } else {
         metrics.envelopesRejected++;
-        rateLimiter.recordMisbehavior(
+        await _recordPeerMisbehavior(
           peerId,
           40,
           reason: 'aead_or_sig_verification_failed',
@@ -564,7 +651,10 @@ final class MeshRouter {
           expiresAtEpochMs: forwarded.expiresAtMs,
           hopsLeft: forwarded.hopsLeft,
           copiesLeft: featureFlags.enableSprayAndWait
-              ? (defaultSprayCopies ~/ 2).clamp(1, defaultSprayCopies)
+              ? sprayAndWaitPolicy.initialCopiesForRelayedEnvelope(
+                  hopsLeft: forwarded.hopsLeft,
+                  maxHops: defaultMaxHops,
+                )
               : 1,
           priority: RelayPriority.relay,
           firstSeenAtEpochMs: nowMs,
@@ -933,12 +1023,54 @@ final class MeshRouter {
         final sendRes = await transport.sendBytes(peerId, value);
         if (sendRes.isErr) {
           allOk = false;
+        } else {
+          metrics.totalWireBytesSent += value.length;
         }
       } else {
         allOk = false;
       }
     }
     return allOk;
+  }
+
+  Future<void> _recordPeerMisbehavior(
+    String peerId,
+    int penalty, {
+    String? reason,
+  }) async {
+    rateLimiter.recordMisbehavior(peerId, penalty, reason: reason);
+    final repo = peerStatsRepo;
+    if (repo != null) {
+      await repo.recordMisbehavior(
+        peerId,
+        delta: penalty,
+        blockedUntilEpochMs: rateLimiter.blockedUntilEpochMs(peerId),
+      );
+    }
+  }
+
+  Future<void> _recordPeerTraffic(
+    String peerId, {
+    required int nowEpochMs,
+    int bytesSentDelta = 0,
+    int bytesReceivedDelta = 0,
+    int envelopesRelayedDelta = 0,
+  }) async {
+    final repo = peerStatsRepo;
+    if (repo == null) return;
+    final existing = await repo.get(peerId);
+    await repo.upsert(
+      PeerStatRecord(
+        ephemeralNodeId: peerId,
+        lastSeenAtEpochMs: nowEpochMs,
+        bytesSent: (existing?.bytesSent ?? 0) + bytesSentDelta,
+        bytesReceived: (existing?.bytesReceived ?? 0) + bytesReceivedDelta,
+        envelopesRelayed:
+            (existing?.envelopesRelayed ?? 0) + envelopesRelayedDelta,
+        misbehaviorScore: existing?.misbehaviorScore ?? 0,
+        blockedUntilEpochMs: existing?.blockedUntilEpochMs,
+      ),
+    );
   }
 
   void _setOutboxStatus(String msgIdHex, MessageDeliveryStatus status) {

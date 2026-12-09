@@ -75,13 +75,19 @@ final class Envelope {
 
   /// Returns a copy of this envelope with [hopsLeft] decremented by 1
   /// (clamped at 0), preserving [msgId] and all immutable fields.
-  Envelope decrementHops() {
+  Envelope decrementHops() => withHopsLeft(hopsLeft > 0 ? hopsLeft - 1 : 0);
+
+  /// Returns a copy of this envelope with [hopsLeft] capped to [nextHopsLeft]
+  /// (strictly non-increasing: clamped to `0..hopsLeft`), preserving [msgId]
+  /// and all immutable fields.
+  Envelope withHopsLeft(int nextHopsLeft) {
+    final clamped = nextHopsLeft.clamp(0, hopsLeft);
     return Envelope(
       version: version,
       msgId: msgId,
       createdAtMs: createdAtMs,
       expiresAtMs: expiresAtMs,
-      hopsLeft: hopsLeft > 0 ? hopsLeft - 1 : 0,
+      hopsLeft: clamped,
       recipientTag: recipientTag,
       ephemeralPublicKey: ephemeralPublicKey,
       nonce: nonce,

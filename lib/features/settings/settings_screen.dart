@@ -233,6 +233,58 @@ class SettingsScreen extends ConsumerWidget {
               Card(
                 child: Column(
                   children: [
+                    SwitchListTile(
+                      key: const Key('spray_and_wait_switch'),
+                      secondary: Icon(
+                        Icons.alt_route_rounded,
+                        color: colors.accent,
+                      ),
+                      title: const Text('Binary Spray-and-Wait Routing'),
+                      subtitle: const Text(
+                        'Bounds relay copies to O(L) with Wait-phase direct '
+                        'delivery to cut radio traffic in dense crowds.',
+                      ),
+                      value: settings.featureFlags.enableSprayAndWait,
+                      onChanged: (enabled) => unawaited(
+                        controller.updateSettings(
+                          settings.copyWith(
+                            featureFlags: settings.featureFlags.copyWith(
+                              enableSprayAndWait: enabled,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const Divider(),
+                    SwitchListTile(
+                      key: const Key('contact_history_switch'),
+                      secondary: Icon(
+                        Icons.timeline_rounded,
+                        color: colors.accent,
+                      ),
+                      title: const Text('Local Contact-History Heuristic'),
+                      subtitle: const Text(
+                        'Biases tight sync bursts toward active carriers using '
+                        'strictly local anonymous stats (never broadcast).',
+                      ),
+                      value: settings.featureFlags.enableContactHistoryRouting,
+                      onChanged: (enabled) => unawaited(
+                        controller.updateSettings(
+                          settings.copyWith(
+                            featureFlags: settings.featureFlags.copyWith(
+                              enableContactHistoryRouting: enabled,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: MeshSpacing.md),
+              Card(
+                child: Column(
+                  children: [
                     ListTile(
                       leading: Icon(
                         Icons.shield_outlined,

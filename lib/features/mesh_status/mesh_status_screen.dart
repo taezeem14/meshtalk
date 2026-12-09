@@ -61,6 +61,15 @@ class MeshStatusScreen extends ConsumerWidget {
                           color: isRunning ? colors.success : colors.warning,
                         ),
                       ),
+                      const SizedBox(height: MeshSpacing.xs),
+                      Text(
+                        'Routing: '
+                        '${state.settings.featureFlags.enableSprayAndWait ? 'Binary Spray-and-Wait' : 'Bounded Epidemic'}'
+                        '${state.effectiveDutyCycle?.isForegroundBoosted == true ? ' · Foreground Boost' : ''}',
+                        style: textTheme.labelSmall?.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
                     ],
                   ),
                 ),
