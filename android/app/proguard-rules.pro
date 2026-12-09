@@ -33,6 +33,9 @@
 -dontwarn com.google.mlkit.**
 -dontwarn androidx.camera.**
 
+# Suppress unused optional Play Store deferred component classes referenced by Flutter embedding
+-dontwarn com.google.android.play.core.**
+
 # Suppress benign optional annotation warnings in R8
 -dontwarn org.codehaus.mojo.animal_sniffer.IgnoreJRERequirement
 -dontwarn javax.annotation.**
