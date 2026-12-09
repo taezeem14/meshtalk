@@ -1,13 +1,13 @@
 package dev.taezeem14.meshtalk
 
 import androidx.core.app.ActivityCompat
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : FlutterActivity() {
+class MainActivity : FlutterFragmentActivity() {
     private var methodChannel: MethodChannel? = null
     private var eventChannel: EventChannel? = null
     private var nearbyBridge: NearbyBridge? = null

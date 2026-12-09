@@ -98,7 +98,12 @@ void main() {
           await tester.scrollUntilVisible(
             find.text('Continue to Permissions'),
             250,
-            scrollable: find.byType(Scrollable).last,
+            scrollable: find
+                .byWidgetPredicate(
+                  (w) =>
+                      w is Scrollable && w.axisDirection == AxisDirection.down,
+                )
+                .last,
           );
           await tester.tap(find.text('Continue to Permissions'));
           await _pumpFrames(tester);
@@ -108,7 +113,12 @@ void main() {
           await tester.scrollUntilVisible(
             find.byKey(const Key('permissions_continue_button')),
             250,
-            scrollable: find.byType(Scrollable).last,
+            scrollable: find
+                .byWidgetPredicate(
+                  (w) =>
+                      w is Scrollable && w.axisDirection == AxisDirection.down,
+                )
+                .last,
           );
           await tester.tap(
             find.byKey(const Key('permissions_continue_button')),
@@ -149,7 +159,12 @@ void main() {
           await tester.scrollUntilVisible(
             find.text('Mark as verified'),
             200,
-            scrollable: find.byType(Scrollable).last,
+            scrollable: find
+                .byWidgetPredicate(
+                  (w) =>
+                      w is Scrollable && w.axisDirection == AxisDirection.down,
+                )
+                .last,
           );
           await tester.tap(find.text('Mark as verified'));
           await _pumpFrames(tester);
@@ -162,7 +177,12 @@ void main() {
           await tester.scrollUntilVisible(
             find.text('Open Encrypted Chat'),
             200,
-            scrollable: find.byType(Scrollable).last,
+            scrollable: find
+                .byWidgetPredicate(
+                  (w) =>
+                      w is Scrollable && w.axisDirection == AxisDirection.down,
+                )
+                .last,
           );
           await tester.ensureVisible(find.text('Open Encrypted Chat'));
           await _pumpFrames(tester);
@@ -228,7 +248,12 @@ void main() {
           await tester.scrollUntilVisible(
             find.text('Security & Panic Wipe'),
             250,
-            scrollable: find.byType(Scrollable).last,
+            scrollable: find
+                .byWidgetPredicate(
+                  (w) =>
+                      w is Scrollable && w.axisDirection == AxisDirection.down,
+                )
+                .last,
           );
           await tester.tap(find.text('Security & Panic Wipe'));
           await _pumpFrames(tester);
@@ -236,7 +261,12 @@ void main() {
           await tester.scrollUntilVisible(
             find.byKey(const Key('panic_wipe_trigger_button')),
             250,
-            scrollable: find.byType(Scrollable).last,
+            scrollable: find
+                .byWidgetPredicate(
+                  (w) =>
+                      w is Scrollable && w.axisDirection == AxisDirection.down,
+                )
+                .last,
           );
           await tester.ensureVisible(
             find.byKey(const Key('panic_wipe_trigger_button')),

@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Phase 6 security hardening, localization & accessibility:**
+  - Biometric / device PIN App Lock (`local_auth`, `FlutterFragmentActivity`, `AppLockService`, `AppLockScreen`) with automatic background lock.
+  - Encrypted identity backup restore UI inside `SecurityScreen` (Base64 `MTBK` blob + passphrase).
+  - Expanded 10,000+ input deterministic fuzz suite covering all 5 untrusted parsers (`Envelope`, `InnerPlaintext`, `SyncFrame`, `QrContactPayload`, and `MTBK` backup blobs).
+  - Mid-sync process-kill & safe-resume integration test (`test/core/sim/mid_sync_resume_test.dart`).
+  - Expanded `en`, `ur` (RTL), `hi`, and `ar` (RTL) localizations wired into core screens with 200% font-scale, RTL, and `>= 48dp` accessibility tests.
 - **Phase 5 multi-hop routing & battery hardening:**
   - Binary Spray-and-Wait engine (`SprayAndWaitPolicy`) with persistent `copiesLeft` binary splitting and privacy-preserving Wait-phase direct delivery (`hopsLeft = 1`).
   - Opt-in local `ContactHistoryRouter` heuristic preserving strict 3-tier transmission priority (`ownUndelivered > receipt > relay`) without leaking contact lists in `HELLO`.

@@ -52,6 +52,9 @@
     <!-- Optional opt-in restart on boot -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <!-- Optional biometric / device credential App Lock -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+
     <application
         android:label="MeshTalk"
         android:name="${applicationName}"

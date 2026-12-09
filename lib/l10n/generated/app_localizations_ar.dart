@@ -52,4 +52,78 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get unverifiedBadge => 'غير موثّق';
+
+  @override
+  String get navChats => 'المحادثات';
+
+  @override
+  String get navContacts => 'جهات الاتصال';
+
+  @override
+  String get navMesh => 'الشبكة';
+
+  @override
+  String get navSettings => 'الإعدادات';
+
+  @override
+  String get onboardingWelcome => 'مرحبًا بك في ميش توك';
+
+  @override
+  String get onboardingSubtitle =>
+      'راسل العائلة والأصدقاء القريبين دون إنترنت، ودون شريحة، ودون حسابات أو خوادم.';
+
+  @override
+  String get onboardingContinue => 'المتابعة إلى الأذونات';
+
+  @override
+  String get meshStatusTitle => 'حالة الشبكة';
+
+  @override
+  String get meshPowerMode => 'وضع الطاقة';
+
+  @override
+  String get powerLow => 'منخفض';
+
+  @override
+  String get powerBalanced => 'متوازن';
+
+  @override
+  String get powerMax => 'أقصى مدى';
+
+  @override
+  String get meshConnectedPeers => 'الأقران المتصلون';
+
+  @override
+  String get settingsTitle => 'الإعدادات';
+
+  @override
+  String get settingsLanguage => 'اللغة';
+
+  @override
+  String get settingsTheme => 'المظهر';
+
+  @override
+  String get settingsSecurityTitle => 'الأمان والمسح الطارئ';
+
+  @override
+  String get securityTitle => 'الأمان والخصوصية';
+
+  @override
+  String get appLockTitle => 'تطبيق ميش توك مقفل';
+
+  @override
+  String get appLockSubtitle =>
+      'تحقق باستخدام البصمة أو رمز الجهاز للوصول إلى رسائلك المشفرة.';
+
+  @override
+  String get appLockUnlockButton => 'فتح ميش توك';
+
+  @override
+  String get appLockFailedToast => 'فشل التحقق. يرجى المحاولة مرة أخرى.';
+
+  @override
+  String get backupRestoreTitle => 'استعادة النسخة المشفرة';
+
+  @override
+  String get backupRestoreButton => 'استعادة نسخة الهوية';
 }

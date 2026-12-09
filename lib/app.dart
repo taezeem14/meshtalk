@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:meshtalk/design_system/design_system.dart';
 import 'package:meshtalk/features/app_state/mesh_app_controller.dart';
 import 'package:meshtalk/features/navigation/app_router.dart';
+import 'package:meshtalk/features/security/app_lock_screen.dart';
 import 'package:meshtalk/l10n/generated/app_localizations.dart';
 
 /// Root MeshTalk application widget.
@@ -135,6 +136,12 @@ class _MeshTalkAppState extends State<MeshTalkApp> with WidgetsBindingObserver {
             GlobalCupertinoLocalizations.delegate,
           ],
           routerConfig: _router,
+          builder: (context, child) {
+            if (state.isLocked) {
+              return AppLockScreen(controller: ctrl);
+            }
+            return child ?? const SizedBox.shrink();
+          },
         );
       },
     );

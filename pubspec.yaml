@@ -22,6 +22,7 @@ dependencies:
   go_router: ^17.0.0
   intl: any
   json_annotation: ^4.9.0
+  local_auth: ^2.3.0
   meta: ^1.17.0
   mobile_scanner: ^7.0.0
   package_info_plus: ^9.0.0

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:meshtalk/core/interfaces/mesh_transport.dart';
 import 'package:meshtalk/design_system/design_system.dart';
 import 'package:meshtalk/features/app_state/mesh_app_controller.dart';
+import 'package:meshtalk/l10n/generated/app_localizations.dart';
 
 /// Live Mesh Status screen showing radar visualization, nearby peers, queue
 /// size, relayed count, storage usage, and power mode controls.
@@ -21,6 +22,7 @@ class MeshStatusScreen extends ConsumerWidget {
         final state = controller.state;
         final colors = MeshColorScheme.of(context);
         final textTheme = Theme.of(context).textTheme;
+        final l10n = AppLocalizations.of(context);
         final isRunning = state.transportHealth == TransportHealth.running;
         final usedKb = (state.relayStorageBytes / 1024).toStringAsFixed(1);
         final capMb = (state.settings.relayStorageCapBytes / (1024 * 1024))
@@ -28,7 +30,7 @@ class MeshStatusScreen extends ConsumerWidget {
 
         return Scaffold(
           appBar: AppBar(
-            title: const Text('Mesh Status'),
+            title: Text(l10n?.meshStatusTitle ?? 'Mesh Status'),
             actions: [
               IconButton(
                 tooltip: 'Sync now',
@@ -103,24 +105,27 @@ class MeshStatusScreen extends ConsumerWidget {
                 ],
               ),
               const SizedBox(height: MeshSpacing.lg),
-              Text('Power Mode', style: textTheme.titleMedium),
+              Text(
+                l10n?.meshPowerMode ?? 'Power Mode',
+                style: textTheme.titleMedium,
+              ),
               const SizedBox(height: MeshSpacing.sm),
               SegmentedButton<PowerMode>(
-                segments: const <ButtonSegment<PowerMode>>[
+                segments: <ButtonSegment<PowerMode>>[
                   ButtonSegment<PowerMode>(
                     value: PowerMode.low,
-                    label: Text('Low'),
-                    icon: Icon(Icons.battery_saver_rounded),
+                    label: Text(l10n?.powerLow ?? 'Low'),
+                    icon: const Icon(Icons.battery_saver_rounded),
                   ),
                   ButtonSegment<PowerMode>(
                     value: PowerMode.balanced,
-                    label: Text('Balanced'),
-                    icon: Icon(Icons.balance_rounded),
+                    label: Text(l10n?.powerBalanced ?? 'Balanced'),
+                    icon: const Icon(Icons.balance_rounded),
                   ),
                   ButtonSegment<PowerMode>(
                     value: PowerMode.maxReach,
-                    label: Text('Max'),
-                    icon: Icon(Icons.radar_rounded),
+                    label: Text(l10n?.powerMax ?? 'Max'),
+                    icon: const Icon(Icons.radar_rounded),
                   ),
                 ],
                 selected: <PowerMode>{state.settings.powerMode},
@@ -134,7 +139,10 @@ class MeshStatusScreen extends ConsumerWidget {
                 },
               ),
               const SizedBox(height: MeshSpacing.lg),
-              Text('Connected Peers', style: textTheme.titleMedium),
+              Text(
+                l10n?.meshConnectedPeers ?? 'Connected Peers',
+                style: textTheme.titleMedium,
+              ),
               const SizedBox(height: MeshSpacing.sm),
               if (state.connectedPeerIds.isEmpty)
                 const Card(

@@ -3,7 +3,9 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:meshtalk/core/crypto/envelope_crypto.dart';
 import 'package:meshtalk/core/crypto/fake_crypto_service.dart';
+import 'package:meshtalk/core/crypto/qr_contact_payload.dart';
 import 'package:meshtalk/core/models/envelope.dart';
 import 'package:meshtalk/core/models/inner_plaintext.dart';
 import 'package:meshtalk/core/models/sync_frame.dart';
@@ -21,14 +23,16 @@ Uint8List _randomBytes(Random rng, int length) {
 }
 
 void main() {
-  group('Seeded protocol parser fuzz suite (zero unhandled exceptions)', () {
+  group('Seeded protocol, QR & backup parser fuzz suite (>= 10,000 inputs)', () {
     test(
-      'handles 2,500+ random, boundary, truncated, extended, and bit-flipped inputs',
-      () {
-        final rng = Random(0xC0FFEE1);
+      'handles 10,000+ random, boundary, truncated, extended, and bit-flipped '
+      'inputs across all untrusted parsers with zero unhandled exceptions',
+      () async {
+        final rng = Random(0xC0FFEE6);
         final crypto = FakeCryptoService(seed: 99);
+        final envCrypto = EnvelopeCrypto(crypto);
 
-        // Build valid seed corpora for mutation fuzzing.
+        // Valid seed corpora for mutation fuzzing across all 5 parsers.
         final validEnvelope = encodeEnvelope(
           Envelope(
             msgId: _randomBytes(rng, 32),
@@ -52,6 +56,21 @@ void main() {
             paddingLength: 16,
           ),
         ).valueOrNull!;
+
+        final identity = (await crypto.generateIdentity()).valueOrNull!;
+        final validBackupBlob = envCrypto.encodeBackupBlob(
+          (await envCrypto.encryptIdentityBackup(
+            identity: identity,
+            displayName: 'FuzzUser',
+            passphrase: 'correct-horse-battery',
+          )).valueOrNull!,
+        );
+
+        final validQrUri = QrContactPayload(
+          signingPublicKey: identity.signing.publicKey,
+          encryptionPublicKey: identity.encryption.publicKey,
+          displayName: 'Amina',
+        ).toUri();
 
         final validFrames = <Uint8List>[
           encodeSyncFrame(
@@ -90,14 +109,13 @@ void main() {
 
         var totalCases = 0;
 
-        void exerciseAllDecoders(Uint8List input) {
+        void exerciseAllBinaryDecoders(Uint8List input) {
           totalCases++;
 
           final envResult = decodeEnvelope(input);
           if (envResult.isOk) {
             final env = envResult.valueOrNull!;
             expect(encodeEnvelope(env), input);
-            // Also ensure validateEnvelope never throws.
             validateEnvelope(
               env,
               nowEpochMs: 1700000001000,
@@ -118,19 +136,32 @@ void main() {
             expect(reencoded.isOk, isTrue);
             expect(reencoded.valueOrNull, input);
           }
+
+          final backupResult = envCrypto.decodeBackupBlob(input);
+          if (backupResult.isOk) {
+            final reencoded = envCrypto.encodeBackupBlob(
+              backupResult.valueOrNull!,
+            );
+            expect(reencoded, input);
+          }
         }
 
-        // 1. Boundary lengths with random content.
+        // 1. Boundary lengths with random, all-zero, and all-0xFF content.
         const boundaryLengths = <int>[
           0,
           1,
           2,
           3,
           4,
+          5,
           21,
           22,
           33,
           34,
+          44,
+          45,
+          60,
+          61,
           102,
           103,
           115,
@@ -150,12 +181,14 @@ void main() {
           17000,
         ];
         for (final len in boundaryLengths) {
-          exerciseAllDecoders(_randomBytes(rng, len));
-          exerciseAllDecoders(Uint8List(len)); // all-zero
-          exerciseAllDecoders(Uint8List.fromList(List<int>.filled(len, 0xFF)));
+          exerciseAllBinaryDecoders(_randomBytes(rng, len));
+          exerciseAllBinaryDecoders(Uint8List(len));
+          exerciseAllBinaryDecoders(
+            Uint8List.fromList(List<int>.filled(len, 0xFF)),
+          );
         }
 
-        // 2. 1,500 purely random inputs (including frame-type prefixed random payloads).
+        // 2. 6,000 random binary payloads (with protocol/magic prefixes).
         const framePrefixes = <int>[
           ProtocolConstants.frameHello,
           ProtocolConstants.frameInventory,
@@ -165,24 +198,35 @@ void main() {
           ProtocolConstants.frameDone,
           ProtocolConstants.frameError,
           ProtocolConstants.protocolVersion,
+          0x4D, // 'M' for MTBK backup magic
         ];
-        for (var i = 0; i < 1500; i++) {
+        for (var i = 0; i < 6000; i++) {
           final len = rng.nextInt(512);
           final buf = _randomBytes(rng, len);
           if (len > 0 && i.isEven) {
             buf[0] = framePrefixes[rng.nextInt(framePrefixes.length)];
           }
-          exerciseAllDecoders(buf);
+          if (len >= 5 && i % 11 == 0) {
+            buf[0] = 0x4D;
+            buf[1] = 0x54;
+            buf[2] = 0x42;
+            buf[3] = 0x4B;
+            buf[4] = 0x01;
+          }
+          exerciseAllBinaryDecoders(buf);
         }
 
         // 3. Exhaustive truncation, extension, and bit-flip mutations on valid corpora.
-        final corpora = <Uint8List>[validEnvelope, validInner, ...validFrames];
+        final corpora = <Uint8List>[
+          validEnvelope,
+          validInner,
+          validBackupBlob,
+          ...validFrames,
+        ];
         for (final corpus in corpora) {
-          // Truncations at every offset (or sampled offsets for long buffers).
           for (var cut = 0; cut < corpus.length; cut++) {
-            exerciseAllDecoders(corpus.sublist(0, cut));
+            exerciseAllBinaryDecoders(corpus.sublist(0, cut));
           }
-          // Extensions with trailing garbage.
           for (var extra = 1; extra <= 8; extra++) {
             final extended = Uint8List(corpus.length + extra)
               ..setRange(0, corpus.length, corpus)
@@ -191,17 +235,69 @@ void main() {
                 corpus.length + extra,
                 _randomBytes(rng, extra),
               );
-            exerciseAllDecoders(extended);
+            exerciseAllBinaryDecoders(extended);
           }
-          // Single-bit flips across every byte position.
           for (var pos = 0; pos < corpus.length; pos++) {
             final mutated = Uint8List.fromList(corpus)
               ..[pos] ^= (1 << rng.nextInt(8));
-            exerciseAllDecoders(mutated);
+            exerciseAllBinaryDecoders(mutated);
           }
         }
 
-        expect(totalCases, greaterThanOrEqualTo(2500));
+        // 4. 3,000+ QR URI parser fuzz inputs (mutations, random strings,
+        //    control characters, malformed base64url, oversized fields).
+        final staticMaliciousUris = <String>[
+          '',
+          'meshtalk://',
+          'meshtalk://v1/contact',
+          'meshtalk://v2/contact?ed=AAAA&x=BBBB&n=X',
+          'https://evil.example/v1/contact?ed=AAAA&x=BBBB&n=X',
+          'meshtalk://v1/contact?ed=%00&x=%FF&n=%0A',
+          'meshtalk://v1/contact?ed=not_base64!!!&x=not_base64!!!&n=A',
+          'meshtalk://v1/contact?ed=${'A' * 500}&x=${'B' * 500}&n=${'C' * 500}',
+        ];
+        for (final raw in staticMaliciousUris) {
+          totalCases++;
+          final parsed = QrContactPayload.parseUri(raw);
+          expect(parsed.isErr, isTrue);
+        }
+
+        const alphabet =
+            'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_?=&#/:%\u0633\u0928\x00\n';
+        for (var i = 0; i < 3000; i++) {
+          totalCases++;
+          String candidate;
+          if (i < 1500) {
+            // Mutate the valid QR URI by slicing, inserting, or flipping chars.
+            final chars = validQrUri.split('');
+            final ops = 1 + rng.nextInt(3);
+            for (var k = 0; k < ops && chars.isNotEmpty; k++) {
+              final idx = rng.nextInt(chars.length);
+              if (rng.nextBool()) {
+                chars[idx] = alphabet[rng.nextInt(alphabet.length)];
+              } else {
+                chars.removeAt(idx);
+              }
+            }
+            candidate = chars.join();
+          } else {
+            final len = rng.nextInt(200);
+            final buf = StringBuffer();
+            if (i.isEven) buf.write('meshtalk://v1/contact?');
+            for (var j = 0; j < len; j++) {
+              buf.write(alphabet[rng.nextInt(alphabet.length)]);
+            }
+            candidate = buf.toString();
+          }
+          final res = QrContactPayload.parseUri(candidate);
+          if (res.isOk) {
+            final payload = res.valueOrNull!;
+            final roundTrip = QrContactPayload.parseUri(payload.toUri());
+            expect(roundTrip.isOk, isTrue);
+          }
+        }
+
+        expect(totalCases, greaterThanOrEqualTo(10000));
       },
     );
   });

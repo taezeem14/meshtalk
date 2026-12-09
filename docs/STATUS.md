@@ -1,6 +1,6 @@
 # MeshTalk Project Status
 
-**Current Milestone:** Phase 5 Complete — Binary Spray-and-Wait Routing, Contact-History Heuristic, Adaptive Power Modes & Peer Stats Hardening (Issue `#6`)  
+**Current Milestone:** Phase 6 Complete — Biometric/PIN App Lock, Encrypted Backup Restore UI, 10,000+ Fuzz Campaign, 4-Language L10n & A11y Pass (Issue `#7`)  
 **Repository:** `https://github.com/taezeem14/meshtalk`  
 **Audit Status:** **UNAUDITED** (pre-1.0 experimental software)
 
@@ -14,16 +14,16 @@
 - **Phase 2 (PR #21, merged):** Production `SodiumCryptoService` (`sodium 3.4.6` / `sodium_libs 3.4.6+4`), `EnvelopeCrypto` (AAD-bound seal/open + Argon2id `MTBK` encrypted backup), `QrContactPayload`, `FlutterSecureKeyStore` (Android Keystore), and native `libsodium` RFC 7748/8032/BLAKE2b/AEAD/Argon2id CI tests.
 - **Phase 3 (PR #22, merged):** Android Kotlin transport wrapping Google Nearby Connections (`play-services-nearby:19.3.0`, `Strategy.P2P_CLUSTER`, service ID `dev.taezeem14.meshtalk.v1`): `NearbyBridge.kt`, `MeshForegroundService.kt`, `PermissionHelper.kt`, `MeshBootReceiver.kt`, `MainActivity.kt`, explicit `<uses-permission android:name="android.permission.INTERNET" tools:node="remove" />`, Dart `AndroidNearbyTransport`, `AndroidPermissionBridge`, `TransportFake`, `AlternativeTransportStub`, and 12 platform-channel + parity tests.
 - **Phase 4 (PR #23, merged):** 9-table Drift SQLite database (`lib/data/db/mesh_database.dart`), `Drift*Repository` + `InMemory*Repository`, `UserDataExportService`, `FullWipeService`, lock-screen-redacted `LocalNotificationService`, Riverpod `MeshAppController`, `GoRouter` 4-tab shell, all 14 product screens, live Drift SQLite CI tests (`libsqlite3-dev`), and end-to-end 2-phone widget flow test.
-- **Phase 5 (Issue `#6`, in PR):**
-  - `SprayAndWaitPolicy` (`lib/core/routing/spray_and_wait.dart`) with binary copy splitting (`ceil(L/2)` retained, `floor(L/2)` handed off), persistent `RelayStore.updateCopiesLeft` across both SQLite and in-memory stores, and privacy-preserving Wait-phase direct delivery (`hopsLeft = 1`, zero `HELLO` identity leakage).
-  - `ContactHistoryRouter` (`lib/core/routing/contact_history_router.dart`) gated behind `FeatureFlags.enableContactHistoryRouting`, using strictly local exponential-aging encounter predictability while preserving strict 3-tier priority (`ownUndelivered > receipt > relay`).
-  - `AdaptivePowerPolicy` (`lib/core/routing/adaptive_power_policy.dart`) wired into `MeshAppController` and `MeshTalkApp` (`WidgetsBindingObserver`) for foreground pending-queue boost and background battery conservation.
-  - `PeerStatsRepository` persistence wired directly into `MeshRouter` for anonymous peer traffic counters and misbehavior blocking, plus live Settings toggles and Mesh Status routing/boost indicators.
-  - Verified with 14 new unit + 50-node mobility benchmark tests (`test/core/routing/`, `test/core/sim/spray_and_wait_sim_test.dart`) proving Spray-and-Wait cuts third-party relay storage while maintaining >= 90% delivery.
+- **Phase 5 (PR #24, merged):** `SprayAndWaitPolicy` (binary copy split + privacy-preserving Wait-phase `hopsLeft = 1` direct delivery), opt-in local `ContactHistoryRouter`, `AdaptivePowerPolicy` wired to `WidgetsBindingObserver`, `PeerStatsRepository` misbehavior/traffic persistence in `MeshRouter`, Settings/Mesh Status UI controls, and 50-node mobility benchmark tests.
+- **Phase 6 (Issue `#7`, in PR):**
+  - Biometric / Device-PIN App Lock (`local_auth`, `FlutterFragmentActivity` in `MainActivity.kt`, `AppLockService` + `AppLockScreen`) locking automatically on backgrounding when enabled.
+  - Full Argon2id + XChaCha20-Poly1305 encrypted identity backup **export & restore** UI in `SecurityScreen`.
+  - Expanded deterministic fuzz campaign (`test/core/protocol/fuzz_test.dart`): **10,000+ inputs** across all 5 untrusted parsers (`Envelope`, `InnerPlaintext`, `SyncFrame`, `QrContactPayload`, and `MTBK` backup blobs) with zero unhandled exceptions.
+  - Section 12 mid-sync abrupt-kill & safe-resume integration test (`test/core/sim/mid_sync_resume_test.dart`) verifying zero lost or duplicate messages across router restart.
+  - Expanded 4-language localization (`en`, `ur` RTL, `hi`, `ar` RTL) via `flutter gen-l10n` wired into core navigation, onboarding, mesh status, settings, security, and App Lock screens, verified with RTL + 200% font-scale + >= 48dp touch-target tests (`test/features/a11y_l10n_security_test.dart`).
 
 ### Stubbed / Scheduled for Upcoming Phases
-- Biometric/PIN App Lock gate, encrypted backup restore UI, expanded 10,000+ fuzz campaign, full Urdu/Hindi/Arabic localization & a11y pass (Phase 6, issue `#7`).
-- ProGuard/R8 tuning, APK size report, and `v0.1.0` release engineering (Phase 7, issue `#8`).
+- ProGuard/R8 release rules tuning, APK size verification, final README & release-engineering polish for `v0.1.0` (Phase 7, issue `#8`).
 
 ---
 
