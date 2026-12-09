@@ -40,7 +40,7 @@ dev_dependencies:
   drift_dev: ^2.28.0
   flutter_test:
     sdk: flutter
-  freezed: ^3.1.0
+  freezed: ^4.0.3
   json_serializable: ^6.9.5
   mocktail: ^1.0.4
   riverpod_generator: ^4.0.0
