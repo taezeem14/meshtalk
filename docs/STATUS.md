@@ -1,6 +1,6 @@
 # MeshTalk Project Status
 
-**Current Milestone:** Phase 1 Complete — Pure-Dart Mesh Core, Wire Protocol, Router & N-Node Simulator (Issue `#2`)  
+**Current Milestone:** Phase 2 Complete — Libsodium E2EE Crypto, Identity Keystore, QR Contact Exchange & Safety Numbers (Issue `#3`)  
 **Repository:** `https://github.com/taezeem14/meshtalk`  
 **Audit Status:** **UNAUDITED** (pre-1.0 experimental software)
 
@@ -10,16 +10,15 @@
 
 ### Completed
 - **Phase 0 (PR #10, merged):** Flutter `3.41.3` / Dart `^3.11.0` scaffold (`dev.taezeem14.meshtalk`, `minSdk 26`, `targetSdk 36`), strict `very_good_analysis` lints, zero-`INTERNET` release manifest + CI verification, original adaptive vector launcher icon, full docs suite, CI/CD workflows (`ci.yml`, `build-apk.yml`, `nightly.yml`), GitHub issues `#1`–`#9`, repository topics, core interfaces, and dark-first Material 3 Design System + LTR/RTL/Light/Dark tests.
-- **Phase 1 (Issue `#2`, in PR):**
-  - Pure-Dart immutable models (`Envelope`, `InnerPlaintext`, `SyncFrame`, `PeerSummary`) with redacted `toString()` and zero Flutter/Android imports.
-  - Compact big-endian binary wire codecs (`envelope_codec.dart`, `inner_plaintext_codec.dart`, `sync_frame_codec.dart`) matching `docs/PROTOCOL.md` byte-for-byte with strict bounds checking and 2,500+ fuzz tests.
-  - Deterministic routing & anti-abuse primitives (`InMemoryDedupStore`, session-salted `MeshBloomFilter`, `PeerRateLimiter` with token-bucket + decaying misbehavior blocking, `InMemoryRelayStore` with priority ordering and non-eviction guarantee for own undelivered messages).
-  - Bidirectional `SyncSession` state machine (`HELLO -> INVENTORY (exact/Bloom) -> WANT -> ENVELOPE / ACK -> DONE`) and `MeshRouter` with signed delivery receipts.
-  - Deterministic N-node simulator (`FakeMeshNetwork` + `InMemoryMeshTransport`) passing all 7 Section 11 scenarios (A-B-C line + receipt return, partition heal, ring loop prevention, malicious relay tamper/replay/flood, storage-cap own-message preservation, expiry purge, and 50-node random mesh >= 90% delivery).
-  - **107/107 tests passing**; `lib/core/` line coverage **92.93%** (>= 90% threshold).
+- **Phase 1 (PR #20, merged):** Pure-Dart models, compact binary wire codecs (`docs/PROTOCOL.md`) + 2,500+ fuzz inputs, `InMemoryDedupStore`, `MeshBloomFilter`, `PeerRateLimiter`, `InMemoryRelayStore`, `SyncSession`, `MeshRouter`, and `FakeMeshNetwork` passing all 7 Section 11 scenarios.
+- **Phase 2 (Issue `#3`, in PR):**
+  - Production `SodiumCryptoService` (`sodium 3.4.6` / `sodium_libs 3.4.6+4` `SodiumSumo`): X25519 (with all-zero low-order point check), XChaCha20-Poly1305-IETF AEAD, Ed25519, BLAKE2b-256, Argon2id, OS CSPRNG, and deterministic `SecureKey.dispose()` zeroization.
+  - `EnvelopeCrypto`: sealed-box + AAD-bound envelope encryption/decryption, inner Ed25519 signature binding `recipient_ik_enc_pub`, daily rotating `recipientTag` `{day-1, day, day+1}` window, and Argon2id + XChaCha20-Poly1305 passphrase-encrypted identity backup (`MTBK` binary format).
+  - `QrContactPayload`: canonical `meshtalk://v1/contact?ed=...&x=...&n=...` encoder/strict parser + symmetric 60-digit safety number fingerprints.
+  - `FlutterSecureKeyStore` (Android Keystore-backed `flutter_secure_storage` with `encryptedSharedPreferences: true`) + `InMemorySecureKeyStore` + `loadNativeSodium()`.
+  - Native `libsodium` RFC 7748 (X25519), RFC 8032 (Ed25519), BLAKE2b-256, XChaCha20-Poly1305 bit-flip tamper, and Argon2id test suite wired into Linux CI (`libsodium-dev`), plus log-redaction security tests.
 
 ### Stubbed / Scheduled for Upcoming Phases
-- `lib/core/crypto/fake_crypto_service.dart` — **TEST-ONLY FAKE** used for Phase 1 simulation; real `libsodium` engine (`X25519`, `XChaCha20-Poly1305`, `Ed25519`, `BLAKE2b-256`, `Argon2id`) ships in Phase 2 (issue `#3`).
 - `android/.../transport/` — Kotlin `NearbyBridge.kt`, `MeshForegroundService.kt` (`connectedDevice`), and `PermissionHelper.kt` (Phase 3, issue `#4`).
 - `lib/data/` & `lib/features/` — Drift SQLite database, repositories, and full product UI screens (Phase 4, issue `#5`).
 - Binary Spray-and-Wait tuning, contact-history routing, adaptive power modes, OEM battery guide (Phase 5, issue `#6`).
