@@ -1,18 +1,29 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:go_router/go_router.dart';
 import 'package:meshtalk/design_system/design_system.dart';
+import 'package:meshtalk/features/app_state/mesh_app_controller.dart';
+import 'package:meshtalk/features/navigation/app_router.dart';
 import 'package:meshtalk/l10n/generated/app_localizations.dart';
 
-/// Root MeshTalk application shell (Phase 0 showcases the Design System Gallery).
+/// Root MeshTalk application widget.
+///
+/// When [controller] is provided (production & full UI flow tests), mounts the
+/// GoRouter shell with live offline mesh state. When omitted (Design System
+/// gallery unit tests), renders [DesignSystemGalleryScreen] standalone.
 class MeshTalkApp extends StatefulWidget {
   const MeshTalkApp({
+    this.controller,
     this.initialThemeMode = ThemeMode.dark,
     this.initialLocale = const Locale('en'),
+    this.enableCameraScanner = true,
     super.key,
   });
 
+  final MeshAppController? controller;
   final ThemeMode initialThemeMode;
   final Locale initialLocale;
+  final bool enableCameraScanner;
 
   @override
   State<MeshTalkApp> createState() => _MeshTalkAppState();
@@ -26,52 +37,93 @@ class _MeshTalkAppState extends State<MeshTalkApp> {
     Locale('ar'),
   ];
 
-  late ThemeMode _themeMode;
-  late Locale _locale;
+  late ThemeMode _standaloneThemeMode;
+  late Locale _standaloneLocale;
+  GoRouter? _router;
 
   @override
   void initState() {
     super.initState();
-    _themeMode = widget.initialThemeMode;
-    _locale = widget.initialLocale;
+    _standaloneThemeMode = widget.initialThemeMode;
+    _standaloneLocale = widget.initialLocale;
+    final ctrl = widget.controller;
+    if (ctrl != null) {
+      _router = buildMeshTalkRouter(
+        ctrl,
+        enableCameraScanner: widget.enableCameraScanner,
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _router?.dispose();
+    super.dispose();
   }
 
   void _toggleTheme() {
     setState(() {
-      _themeMode = _themeMode == ThemeMode.dark
+      _standaloneThemeMode = _standaloneThemeMode == ThemeMode.dark
           ? ThemeMode.light
           : ThemeMode.dark;
     });
   }
 
   void _cycleLocale() {
-    final idx = supportedLocales.indexOf(_locale);
+    final idx = supportedLocales.indexOf(_standaloneLocale);
     final next = supportedLocales[(idx + 1) % supportedLocales.length];
-    setState(() => _locale = next);
+    setState(() => _standaloneLocale = next);
   }
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'MeshTalk',
-      debugShowCheckedModeBanner: false,
-      themeMode: _themeMode,
-      theme: MeshTheme.light(locale: _locale),
-      darkTheme: MeshTheme.dark(locale: _locale),
-      locale: _locale,
-      supportedLocales: supportedLocales,
-      localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
-        AppLocalizations.delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      home: DesignSystemGalleryScreen(
-        currentThemeMode: _themeMode,
-        currentLocale: _locale,
-        onToggleThemeMode: _toggleTheme,
-        onToggleLocale: _cycleLocale,
-      ),
+    final ctrl = widget.controller;
+    if (ctrl == null) {
+      return MaterialApp(
+        title: 'MeshTalk',
+        debugShowCheckedModeBanner: false,
+        themeMode: _standaloneThemeMode,
+        theme: MeshTheme.light(locale: _standaloneLocale),
+        darkTheme: MeshTheme.dark(locale: _standaloneLocale),
+        locale: _standaloneLocale,
+        supportedLocales: supportedLocales,
+        localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        home: DesignSystemGalleryScreen(
+          currentThemeMode: _standaloneThemeMode,
+          currentLocale: _standaloneLocale,
+          onToggleThemeMode: _toggleTheme,
+          onToggleLocale: _cycleLocale,
+        ),
+      );
+    }
+
+    return ListenableBuilder(
+      listenable: ctrl,
+      builder: (context, _) {
+        final state = ctrl.state;
+        final locale = state.effectiveLocale;
+        return MaterialApp.router(
+          title: 'MeshTalk',
+          debugShowCheckedModeBanner: false,
+          themeMode: state.themeMode,
+          theme: MeshTheme.light(locale: locale),
+          darkTheme: MeshTheme.dark(locale: locale),
+          locale: locale,
+          supportedLocales: supportedLocales,
+          localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          routerConfig: _router,
+        );
+      },
     );
   }
 }

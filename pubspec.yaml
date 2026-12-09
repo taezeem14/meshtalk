@@ -10,8 +10,10 @@ environment:
 dependencies:
   collection: ^1.19.1
   crypto: ^3.0.8
+  drift: ^2.28.2
   flutter:
     sdk: flutter
+  flutter_local_notifications: ^18.0.1
   flutter_localizations:
     sdk: flutter
   flutter_riverpod: ^3.0.0
@@ -21,12 +23,20 @@ dependencies:
   intl: any
   json_annotation: ^4.9.0
   meta: ^1.17.0
+  mobile_scanner: ^7.0.0
+  package_info_plus: ^9.0.0
+  path: ^1.9.1
+  path_provider: ^2.1.6
+  qr_flutter: ^4.1.0
   riverpod_annotation: ^4.0.0
+  share_plus: ^11.0.0
   sodium: ^3.4.6
   sodium_libs: ^3.4.6+2
+  sqlite3_flutter_libs: ^0.5.42
 
 dev_dependencies:
   build_runner: ^2.5.4
+  drift_dev: ^2.28.0
   flutter_test:
     sdk: flutter
   freezed: ^3.1.0

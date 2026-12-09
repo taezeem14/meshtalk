@@ -55,8 +55,8 @@ jobs:
       - name: Run static analysis
         run: flutter analyze --fatal-infos --fatal-warnings
 
-      - name: Install native libsodium for crypto KAT & tamper tests
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libsodium-dev
+      - name: Install native libsodium & sqlite3 for KAT and Drift tests
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libsodium-dev libsqlite3-dev
 
       - name: Run unit & widget tests with coverage
         run: flutter test --coverage

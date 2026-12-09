@@ -1,6 +1,6 @@
 # MeshTalk Project Status
 
-**Current Milestone:** Phase 3 Complete — Android Kotlin Nearby Connections Transport, Foreground Service & Permission Bridge (Issue `#4`)  
+**Current Milestone:** Phase 4 Complete — Drift SQLite Persistence, Offline Data Export/Wipe, Local Notifications & Full Product UI (Issue `#5`)  
 **Repository:** `https://github.com/taezeem14/meshtalk`  
 **Audit Status:** **UNAUDITED** (pre-1.0 experimental software)
 
@@ -12,23 +12,23 @@
 - **Phase 0 (PR #10, merged):** Flutter `3.41.3` / Dart `^3.11.0` scaffold (`dev.taezeem14.meshtalk`, `minSdk 26`, `targetSdk 36`), strict `very_good_analysis` lints, zero-`INTERNET` release manifest + CI verification, original adaptive vector launcher icon, full docs suite, CI/CD workflows (`ci.yml`, `build-apk.yml`, `nightly.yml`), GitHub issues `#1`–`#9`, repository topics, core interfaces, and dark-first Material 3 Design System + LTR/RTL/Light/Dark tests.
 - **Phase 1 (PR #20, merged):** Pure-Dart models, compact binary wire codecs (`docs/PROTOCOL.md`) + 2,500+ fuzz inputs, `InMemoryDedupStore`, `MeshBloomFilter`, `PeerRateLimiter`, `InMemoryRelayStore`, `SyncSession`, `MeshRouter`, and `FakeMeshNetwork` passing all 7 Section 11 scenarios.
 - **Phase 2 (PR #21, merged):** Production `SodiumCryptoService` (`sodium 3.4.6` / `sodium_libs 3.4.6+4`), `EnvelopeCrypto` (AAD-bound seal/open + Argon2id `MTBK` encrypted backup), `QrContactPayload`, `FlutterSecureKeyStore` (Android Keystore), and native `libsodium` RFC 7748/8032/BLAKE2b/AEAD/Argon2id CI tests.
-- **Phase 3 (Issue `#4`, in PR):**
-  - Android Kotlin transport wrapping Google Nearby Connections (`play-services-nearby:19.5.1`, `Strategy.P2P_CLUSTER`, service ID `dev.taezeem14.meshtalk.v1`): `NearbyBridge.kt` (simultaneous advertise/discover, adaptive power duty cycles, 8-peer cap, payload size guard, backoff/retry), `MeshForegroundService.kt` (`connectedDevice` foreground service type on API 34+, persistent peer-count notification), `PermissionHelper.kt` (Android 8–16 runtime permissions, Play Services check, OEM battery settings intent), `MeshBootReceiver.kt` (opt-in boot restart), and `MainActivity.kt` platform channel wiring.
-  - Explicit `<uses-permission android:name="android.permission.INTERNET" tools:node="remove" />` in `AndroidManifest.xml`, verified by CI merged-release manifest check.
-  - Dart `AndroidNearbyTransport`, `AndroidPermissionBridge`, `TransportFake`, feature-flagged `AlternativeTransportStub`, and 12 platform-channel + `TransportFake` parity tests.
+- **Phase 3 (PR #22, merged):** Android Kotlin transport wrapping Google Nearby Connections (`play-services-nearby:19.3.0`, `Strategy.P2P_CLUSTER`, service ID `dev.taezeem14.meshtalk.v1`): `NearbyBridge.kt`, `MeshForegroundService.kt`, `PermissionHelper.kt`, `MeshBootReceiver.kt`, `MainActivity.kt`, explicit `<uses-permission android:name="android.permission.INTERNET" tools:node="remove" />`, Dart `AndroidNearbyTransport`, `AndroidPermissionBridge`, `TransportFake`, `AlternativeTransportStub`, and 12 platform-channel + parity tests.
+- **Phase 4 (Issue `#5`, in PR):**
+  - Drift SQLite persistence (`lib/data/db/mesh_database.dart` + `mesh_database.g.dart`) covering all 9 tables (`identity`, `contacts`, `conversations`, `messages`, `relay_envelopes`, `seen_ids`, `outbox`, `peer_stats`, `settings`) with WAL mode, foreign-key enforcement, indexes, and transactional `wipeAllTables()`.
+  - Full `Drift*Repository` implementations + `InMemory*Repository` test doubles, `UserDataExportService` (strictly excluding relay blobs and private keys), `FullWipeService`, and lock-screen-redacted `LocalNotificationService`.
+  - Riverpod `MeshAppController` + `GoRouter` 4-tab shell (`Chats`, `Contacts`, `Mesh`, `Settings`) and all 14 product screens: `SplashScreen`, `OnboardingScreen`, `PermissionsScreen`, `CreateIdentityScreen`, `ConversationsScreen`, `ChatScreen`, `ContactsScreen`, `AddContactQrScreen` (live QR camera + offline URI paste), `VerifyContactScreen` (60-digit safety numbers), `MeshStatusScreen`, `SettingsScreen`, `SecurityScreen` (encrypted `MTBK` backup + confirmed Panic Wipe), `BatteryGuideScreen` (Xiaomi/Samsung/Oppo/Vivo/Huawei OEM guide), and `DeveloperLogScreen`.
+  - Live Drift SQLite tests (`test/data/db/mesh_database_test.dart`, enabled on Linux CI via `libsqlite3-dev`), export/wipe unit tests (`test/data/repositories/user_data_service_test.dart`), and end-to-end 2-phone widget flow test (`test/features/app_flow_test.dart`).
 
 ### Stubbed / Scheduled for Upcoming Phases
-- `lib/data/` & `lib/features/` — Drift SQLite database, repositories, and full product UI screens (Phase 4, issue `#5`).
-- Binary Spray-and-Wait tuning, contact-history routing, adaptive power modes, OEM battery guide (Phase 5, issue `#6`).
-- App lock, panic wipe, encrypted backup, expanded fuzz campaign, full l10n & a11y pass (Phase 6, issue `#7`).
+- Binary Spray-and-Wait tuning, contact-history routing, adaptive power modes wired to UI & router (Phase 5, issue `#6`).
+- Biometric/PIN App Lock gate, encrypted backup restore UI, expanded 10,000+ fuzz campaign, full Urdu/Hindi/Arabic localization & a11y pass (Phase 6, issue `#7`).
 - ProGuard/R8 tuning, APK size report, and `v0.1.0` release engineering (Phase 7, issue `#8`).
 
 ---
 
 ## 2. Known Issues & Limitations
 
-1. **No production messaging code yet:** Phase 0 is scaffold + specs + CI/CD; do
-   not expect a runnable mesh chat until Phase 4 completes.
+1. **Real-device hardware validation pending:** Simulator, native `libsodium`, Drift SQLite, and 2-phone `TransportFake` end-to-end widget tests pass in CI, while physical multi-phone BLE/Wi-Fi Direct field tests await hardware execution.
 2. **Google Play Services required in v1:** Nearby Connections requires Google
    Play Services on Android. De-Googled devices without Play Services are not
    supported by the v1 transport (tracked in issue `#9`).
