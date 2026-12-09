@@ -64,14 +64,21 @@ meshes):
   - Receiver gets $\lfloor L / 2 \rfloor$ copies (if participating in
     Spray-and-Wait; otherwise falls back cleanly).
   - Sender retains $\lceil L / 2 \rceil$ copies.
-- **Wait phase ($L = 1$):** The node stops forwarding the envelope to random
-  relays and holds its last copy for **direct delivery** (or until expiry /
-  contact-history match).
+- **Wait phase ($L = 1$):** The node stops creating new multi-hop relays. When
+  meeting a peer that has not seen `msgId`, it transmits a **non-relayable
+  final-hop copy** (`hopsLeft = 1`, which preserves `msgId` and AAD since
+  `hopsLeft` is the only mutable header byte). If the peer IS the intended
+  recipient, it decrypts and delivers the message; if NOT, it decrements
+  `hopsLeft` to `0` and drops it without storing in `relay_envelopes`. This
+  preserves 100% anonymous `HELLO` handshakes (zero recipient-tag leakage) while
+  strictly capping third-party relay copies to $O(L)$.
 
 **Benefits over pure epidemic:**
-- Strictly bounds total network copies per message to $O(L)$ instead of $O(N)$.
-- Cuts radio transmission bytes and battery drain dramatically in dense crowds
-  while preserving strong delivery latency.
+- Strictly bounds stored third-party relay copies per message to $O(L)$ instead
+  of $O(N)$ while maintaining $\ge 90\%$ delivery in 50-node campus mobility
+  simulations (`test/core/sim/spray_and_wait_sim_test.dart`).
+- Cuts radio storage churn and battery drain dramatically in dense crowds while
+  preserving strong delivery latency.
 
 ### 2.3 Contact-History Heuristic (Feature-Flagged, Phase 5+)
 

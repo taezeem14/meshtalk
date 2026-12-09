@@ -1,6 +1,6 @@
 # MeshTalk Project Status
 
-**Current Milestone:** Phase 4 Complete — Drift SQLite Persistence, Offline Data Export/Wipe, Local Notifications & Full Product UI (Issue `#5`)  
+**Current Milestone:** Phase 5 Complete — Binary Spray-and-Wait Routing, Contact-History Heuristic, Adaptive Power Modes & Peer Stats Hardening (Issue `#6`)  
 **Repository:** `https://github.com/taezeem14/meshtalk`  
 **Audit Status:** **UNAUDITED** (pre-1.0 experimental software)
 
@@ -13,14 +13,15 @@
 - **Phase 1 (PR #20, merged):** Pure-Dart models, compact binary wire codecs (`docs/PROTOCOL.md`) + 2,500+ fuzz inputs, `InMemoryDedupStore`, `MeshBloomFilter`, `PeerRateLimiter`, `InMemoryRelayStore`, `SyncSession`, `MeshRouter`, and `FakeMeshNetwork` passing all 7 Section 11 scenarios.
 - **Phase 2 (PR #21, merged):** Production `SodiumCryptoService` (`sodium 3.4.6` / `sodium_libs 3.4.6+4`), `EnvelopeCrypto` (AAD-bound seal/open + Argon2id `MTBK` encrypted backup), `QrContactPayload`, `FlutterSecureKeyStore` (Android Keystore), and native `libsodium` RFC 7748/8032/BLAKE2b/AEAD/Argon2id CI tests.
 - **Phase 3 (PR #22, merged):** Android Kotlin transport wrapping Google Nearby Connections (`play-services-nearby:19.3.0`, `Strategy.P2P_CLUSTER`, service ID `dev.taezeem14.meshtalk.v1`): `NearbyBridge.kt`, `MeshForegroundService.kt`, `PermissionHelper.kt`, `MeshBootReceiver.kt`, `MainActivity.kt`, explicit `<uses-permission android:name="android.permission.INTERNET" tools:node="remove" />`, Dart `AndroidNearbyTransport`, `AndroidPermissionBridge`, `TransportFake`, `AlternativeTransportStub`, and 12 platform-channel + parity tests.
-- **Phase 4 (Issue `#5`, in PR):**
-  - Drift SQLite persistence (`lib/data/db/mesh_database.dart` + `mesh_database.g.dart`) covering all 9 tables (`identity`, `contacts`, `conversations`, `messages`, `relay_envelopes`, `seen_ids`, `outbox`, `peer_stats`, `settings`) with WAL mode, foreign-key enforcement, indexes, and transactional `wipeAllTables()`.
-  - Full `Drift*Repository` implementations + `InMemory*Repository` test doubles, `UserDataExportService` (strictly excluding relay blobs and private keys), `FullWipeService`, and lock-screen-redacted `LocalNotificationService`.
-  - Riverpod `MeshAppController` + `GoRouter` 4-tab shell (`Chats`, `Contacts`, `Mesh`, `Settings`) and all 14 product screens: `SplashScreen`, `OnboardingScreen`, `PermissionsScreen`, `CreateIdentityScreen`, `ConversationsScreen`, `ChatScreen`, `ContactsScreen`, `AddContactQrScreen` (live QR camera + offline URI paste), `VerifyContactScreen` (60-digit safety numbers), `MeshStatusScreen`, `SettingsScreen`, `SecurityScreen` (encrypted `MTBK` backup + confirmed Panic Wipe), `BatteryGuideScreen` (Xiaomi/Samsung/Oppo/Vivo/Huawei OEM guide), and `DeveloperLogScreen`.
-  - Live Drift SQLite tests (`test/data/db/mesh_database_test.dart`, enabled on Linux CI via `libsqlite3-dev`), export/wipe unit tests (`test/data/repositories/user_data_service_test.dart`), and end-to-end 2-phone widget flow test (`test/features/app_flow_test.dart`).
+- **Phase 4 (PR #23, merged):** 9-table Drift SQLite database (`lib/data/db/mesh_database.dart`), `Drift*Repository` + `InMemory*Repository`, `UserDataExportService`, `FullWipeService`, lock-screen-redacted `LocalNotificationService`, Riverpod `MeshAppController`, `GoRouter` 4-tab shell, all 14 product screens, live Drift SQLite CI tests (`libsqlite3-dev`), and end-to-end 2-phone widget flow test.
+- **Phase 5 (Issue `#6`, in PR):**
+  - `SprayAndWaitPolicy` (`lib/core/routing/spray_and_wait.dart`) with binary copy splitting (`ceil(L/2)` retained, `floor(L/2)` handed off), persistent `RelayStore.updateCopiesLeft` across both SQLite and in-memory stores, and privacy-preserving Wait-phase direct delivery (`hopsLeft = 1`, zero `HELLO` identity leakage).
+  - `ContactHistoryRouter` (`lib/core/routing/contact_history_router.dart`) gated behind `FeatureFlags.enableContactHistoryRouting`, using strictly local exponential-aging encounter predictability while preserving strict 3-tier priority (`ownUndelivered > receipt > relay`).
+  - `AdaptivePowerPolicy` (`lib/core/routing/adaptive_power_policy.dart`) wired into `MeshAppController` and `MeshTalkApp` (`WidgetsBindingObserver`) for foreground pending-queue boost and background battery conservation.
+  - `PeerStatsRepository` persistence wired directly into `MeshRouter` for anonymous peer traffic counters and misbehavior blocking, plus live Settings toggles and Mesh Status routing/boost indicators.
+  - Verified with 14 new unit + 50-node mobility benchmark tests (`test/core/routing/`, `test/core/sim/spray_and_wait_sim_test.dart`) proving Spray-and-Wait cuts third-party relay storage while maintaining >= 90% delivery.
 
 ### Stubbed / Scheduled for Upcoming Phases
-- Binary Spray-and-Wait tuning, contact-history routing, adaptive power modes wired to UI & router (Phase 5, issue `#6`).
 - Biometric/PIN App Lock gate, encrypted backup restore UI, expanded 10,000+ fuzz campaign, full Urdu/Hindi/Arabic localization & a11y pass (Phase 6, issue `#7`).
 - ProGuard/R8 tuning, APK size report, and `v0.1.0` release engineering (Phase 7, issue `#8`).
 

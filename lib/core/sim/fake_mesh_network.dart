@@ -4,11 +4,13 @@ import 'dart:typed_data';
 
 import 'package:meshtalk/core/crypto/crypto_service.dart';
 import 'package:meshtalk/core/crypto/fake_crypto_service.dart';
+import 'package:meshtalk/core/interfaces/repositories.dart';
 import 'package:meshtalk/core/models/envelope.dart';
 import 'package:meshtalk/core/routing/in_memory_dedup_store.dart';
 import 'package:meshtalk/core/routing/mesh_router.dart';
 import 'package:meshtalk/core/routing/rate_limiter.dart';
 import 'package:meshtalk/core/routing/relay_queue.dart';
+import 'package:meshtalk/core/routing/spray_and_wait.dart';
 import 'package:meshtalk/core/sim/in_memory_transport.dart';
 import 'package:meshtalk/core/utils/clock.dart';
 import 'package:meshtalk/core/utils/feature_flags.dart';
@@ -97,6 +99,7 @@ final class FakeMeshNetwork {
     this.packetLossRate = 0.0,
     this.linkLatency = Duration.zero,
     this.featureFlags = FeatureFlags.defaults,
+    this.defaultSprayCopies = SprayAndWaitPolicy.defaultInitialCopies,
   }) : _random = math.Random(seed),
        _crypto = FakeCryptoService(seed: seed),
        clock = clock ?? ManualMeshClock(DateTime.utc(2026, 6, 15, 12));
@@ -107,6 +110,7 @@ final class FakeMeshNetwork {
   final double packetLossRate;
   final Duration linkLatency;
   final FeatureFlags featureFlags;
+  final int defaultSprayCopies;
 
   final Map<String, SimulatedNode> _nodes = <String, SimulatedNode>{};
   final Set<String> _activeLinks = <String>{};
@@ -132,6 +136,7 @@ final class FakeMeshNetwork {
     int maxRelayEnvelopes = InMemoryRelayStore.defaultMaxEnvelopes,
     bool sendReceipts = true,
     PeerRateLimiter? rateLimiter,
+    PeerStatsRepository? peerStatsRepo,
   }) async {
     final idRes = await _crypto.generateIdentity();
     final identity = idRes.valueOrNull!;
@@ -160,6 +165,8 @@ final class FakeMeshNetwork {
       relayStore: relayStore,
       rateLimiter: limiter,
       featureFlags: featureFlags,
+      peerStatsRepo: peerStatsRepo,
+      defaultSprayCopies: defaultSprayCopies,
       isKnownContact: (edPub) => _edToX25519.containsKey(_bytesToHex(edPub)),
       resolveReceiptTarget: sendReceipts
           ? (edPub) => _edToX25519[_bytesToHex(edPub)]

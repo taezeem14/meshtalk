@@ -25,6 +25,7 @@ final class MeshAppState {
     this.envelopesRelayed = 0,
     this.envelopesDelivered = 0,
     this.autoStartOnBoot = false,
+    this.effectiveDutyCycle,
     this.lastError,
   });
 
@@ -42,6 +43,7 @@ final class MeshAppState {
   final int envelopesRelayed;
   final int envelopesDelivered;
   final bool autoStartOnBoot;
+  final DiscoveryDutyCycle? effectiveDutyCycle;
   final String? lastError;
 
   bool get hasIdentity => identity != null;
@@ -70,6 +72,7 @@ final class MeshAppState {
     int? envelopesRelayed,
     int? envelopesDelivered,
     bool? autoStartOnBoot,
+    DiscoveryDutyCycle? effectiveDutyCycle,
     String? lastError,
     bool clearError = false,
   }) {
@@ -88,6 +91,7 @@ final class MeshAppState {
       envelopesRelayed: envelopesRelayed ?? this.envelopesRelayed,
       envelopesDelivered: envelopesDelivered ?? this.envelopesDelivered,
       autoStartOnBoot: autoStartOnBoot ?? this.autoStartOnBoot,
+      effectiveDutyCycle: effectiveDutyCycle ?? this.effectiveDutyCycle,
       lastError: clearError ? null : (lastError ?? this.lastError),
     );
   }
@@ -162,6 +166,7 @@ final class MeshAppController extends ChangeNotifier {
   final EnvelopeCrypto _envelopeCrypto;
   final UserDataExportService _exportService;
   final FullWipeService _wipeService;
+  final AdaptivePowerPolicy _powerPolicy = const AdaptivePowerPolicy();
 
   MeshAppState _state = const MeshAppState();
   MeshAppState get state => _state;
@@ -176,6 +181,8 @@ final class MeshAppController extends ChangeNotifier {
   StreamSubscription<(String, MessageDeliveryStatus)>? _statusSub;
   StreamSubscription<TransportEvent>? _transportSub;
   int _localMsgCounter = 0;
+  bool _isAppForeground = true;
+  PowerMode? _lastAppliedPowerMode;
   bool _disposed = false;
 
   void _emit(MeshAppState next) {
@@ -398,13 +405,11 @@ final class MeshAppController extends ChangeNotifier {
   }
 
   Future<void> updateSettings(AppSettingsRecord next) async {
+    final previous = _state.settings;
     await deps.settingsRepo.save(next);
-    if (next.displayName != _state.settings.displayName &&
+    if (next.displayName != previous.displayName &&
         next.displayName.trim().isNotEmpty) {
       await deps.identityRepo.updateDisplayName(next.displayName.trim());
-    }
-    if (next.powerMode != _state.settings.powerMode) {
-      await deps.transport.setPowerMode(next.powerMode);
     }
     final refreshedIdentity = await deps.identityRepo.getIdentity();
     _emit(
@@ -413,6 +418,55 @@ final class MeshAppController extends ChangeNotifier {
         identity: refreshedIdentity ?? _state.identity,
       ),
     );
+    if (next.featureFlags != previous.featureFlags &&
+        _activeKeyBundle != null) {
+      await _startRouter(_activeKeyBundle!);
+    } else {
+      await _applyAdaptivePowerMode(
+        force: next.powerMode != previous.powerMode,
+      );
+    }
+  }
+
+  /// Updates app foreground/background state so [AdaptivePowerPolicy] can
+  /// boost discovery while the user has pending outgoing messages and scale
+  /// back cleanly in the background.
+  Future<void> setAppForeground({required bool isForeground}) async {
+    if (_isAppForeground == isForeground) return;
+    _isAppForeground = isForeground;
+    await _applyAdaptivePowerMode();
+  }
+
+  Future<void> _applyAdaptivePowerMode({bool force = false}) async {
+    final pendingOwn = _countPendingOwnMessages();
+    final cycle = _powerPolicy.resolve(
+      userPreference: _state.settings.powerMode,
+      isAppForeground: _isAppForeground,
+      pendingOwnMessages: pendingOwn,
+      connectedPeerCount: _state.connectedPeerIds.length,
+    );
+    final changed = force || _lastAppliedPowerMode != cycle.effectivePowerMode;
+    if (changed && _router != null) {
+      _lastAppliedPowerMode = cycle.effectivePowerMode;
+      await deps.transport.setPowerMode(cycle.effectivePowerMode);
+    }
+    if (_state.effectiveDutyCycle != cycle) {
+      _emit(_state.copyWith(effectiveDutyCycle: cycle));
+    }
+  }
+
+  int _countPendingOwnMessages() {
+    var count = 0;
+    for (final list in _state.messagesByContact.values) {
+      for (final m in list) {
+        if (m.isOutgoing &&
+            (m.status == MessageDeliveryStatus.queued ||
+                m.status == MessageDeliveryStatus.relayed)) {
+          count++;
+        }
+      }
+    }
+    return count;
   }
 
   void setThemeMode(ThemeMode mode) {
@@ -443,17 +497,29 @@ final class MeshAppController extends ChangeNotifier {
     final count = await deps.relayStore.count();
     final bytes = await deps.relayStore.totalBytes();
     final r = _router;
+    final connected =
+        r?.connectedPeers.toList(growable: false) ?? const <String>[];
+    final cycle = _powerPolicy.resolve(
+      userPreference: _state.settings.powerMode,
+      isAppForeground: _isAppForeground,
+      pendingOwnMessages: _countPendingOwnMessages(),
+      connectedPeerCount: connected.length,
+    );
     _emit(
       _state.copyWith(
         transportHealth: deps.transport.health,
-        connectedPeerIds:
-            r?.connectedPeers.toList(growable: false) ?? const <String>[],
+        connectedPeerIds: connected,
         relayQueueCount: count,
         relayStorageBytes: bytes,
         envelopesRelayed: r?.metrics.envelopesStoredForRelay ?? 0,
         envelopesDelivered: r?.metrics.envelopesDelivered ?? 0,
+        effectiveDutyCycle: cycle,
       ),
     );
+    if (_router != null && _lastAppliedPowerMode != cycle.effectivePowerMode) {
+      _lastAppliedPowerMode = cycle.effectivePowerMode;
+      await deps.transport.setPowerMode(cycle.effectivePowerMode);
+    }
   }
 
   /// Creates a passphrase-encrypted binary backup of the user's identity.
@@ -541,6 +607,7 @@ final class MeshAppController extends ChangeNotifier {
       clock: deps.clock,
       dedupStore: deps.dedupStore,
       relayStore: deps.relayStore,
+      peerStatsRepo: deps.peerStatsRepo,
       logger: deps.logger,
       featureFlags: _state.settings.featureFlags,
       defaultMaxHops: _state.settings.defaultHopLimit,
@@ -564,7 +631,16 @@ final class MeshAppController extends ChangeNotifier {
       unawaited(refreshMeshMetrics());
     });
 
-    final startRes = await router.start(powerMode: _state.settings.powerMode);
+    final initialCycle = _powerPolicy.resolve(
+      userPreference: _state.settings.powerMode,
+      isAppForeground: _isAppForeground,
+      pendingOwnMessages: _countPendingOwnMessages(),
+      connectedPeerCount: 0,
+    );
+    _lastAppliedPowerMode = initialCycle.effectivePowerMode;
+    final startRes = await router.start(
+      powerMode: initialCycle.effectivePowerMode,
+    );
     if (startRes case Err<void, Failure>(:final failure)) {
       _emit(
         _state.copyWith(
