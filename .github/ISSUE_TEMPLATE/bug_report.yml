@@ -1,0 +1,95 @@
+name: Bug Report
+description: Report a crash, protocol bug, UI defect, or unexpected behavior in MeshTalk.
+title: "[Bug]: "
+labels:
+  - bug
+  - triage
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting a bug in MeshTalk.
+        **Privacy reminder:** Never paste private keys, passphrases, plaintext messages, or unredacted personal identifiers into public issues. For security vulnerabilities, see `SECURITY.md`.
+
+  - type: input
+    id: app_version
+    attributes:
+      label: MeshTalk Version
+      description: Version name and build number (e.g., 0.1.0+1 or nightly-20261209).
+      placeholder: "0.1.0+1"
+    validations:
+      required: true
+
+  - type: input
+    id: android_version
+    attributes:
+      label: Android Version & API Level
+      description: Android OS version and API level of the affected device(s).
+      placeholder: "Android 14 (API 34)"
+    validations:
+      required: true
+
+  - type: input
+    id: device_oem
+    attributes:
+      label: Device Model & OEM / ROM
+      description: Manufacturer, exact model, and OEM skin or custom ROM.
+      placeholder: "Samsung Galaxy A54 (One UI 6.1)"
+    validations:
+      required: true
+
+  - type: input
+    id: play_services_version
+    attributes:
+      label: Google Play Services Version
+      description: Required for Nearby Connections troubleshooting (Settings -> Apps -> Google Play services).
+      placeholder: "24.47.38"
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      description: Clear step-by-step instructions to reproduce the issue.
+      placeholder: |
+        1. Open MeshTalk on Device A and Device B...
+        2. Enable mesh relay...
+        3. Send a message while...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior
+      description: What you expected to happen.
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual Behavior
+      description: What actually happened instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Redacted Developer Log
+      description: Paste relevant logcat or exported MeshTalk diagnostic logs with any sensitive data redacted.
+      render: shell
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Pre-submission Checks
+      options:
+        - label: I searched existing issues to ensure this is not a duplicate.
+          required: true
+        - label: I confirmed no secrets, keys, or unredacted personal data appear in this report.
+          required: true

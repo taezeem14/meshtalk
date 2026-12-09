@@ -1,0 +1,208 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  flutter-check:
+    name: Flutter Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Read pinned Flutter version
+        id: flutter-version
+        run: echo "version=$(tr -d '[:space:]' < .flutter-version)" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ steps.flutter-version.outputs.version }}
+          channel: stable
+          cache: true
+
+      - name: Install pub dependencies
+        run: flutter pub get
+
+      - name: Generate localizations
+        run: flutter gen-l10n
+
+      - name: Run build_runner
+        run: dart run build_runner build --delete-conflicting-outputs
+
+      - name: Check Dart formatting
+        run: dart format --output=none --set-exit-if-changed lib test tools
+
+      - name: Run static analysis
+        run: flutter analyze --fatal-infos --fatal-warnings
+
+      - name: Run unit & widget tests with coverage
+        run: flutter test --coverage
+
+      - name: Check lib/core/ coverage threshold
+        run: >-
+          dart run tools/check_core_coverage.dart coverage/lcov.info
+          --min=90
+          --markdown-out=coverage/summary.md
+
+      - name: Publish coverage summary
+        if: always()
+        run: |
+          if [ -f coverage/summary.md ]; then
+            cat coverage/summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload coverage artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  kotlin-lint:
+    name: Kotlin Lint (ktlint)
+    runs-on: ubuntu-latest
+    env:
+      KTLINT_VERSION: "1.5.0"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Cache ktlint binary
+        id: cache-ktlint
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/bin/ktlint
+          key: ktlint-${{ runner.os }}-${{ env.KTLINT_VERSION }}
+
+      - name: Install pinned ktlint
+        if: steps.cache-ktlint.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -fsSLo "$HOME/.local/bin/ktlint" \
+            "https://github.com/pinterest/ktlint/releases/download/${KTLINT_VERSION}/ktlint"
+          chmod +x "$HOME/.local/bin/ktlint"
+
+      - name: Run ktlint on Android Kotlin sources
+        run: |
+          "$HOME/.local/bin/ktlint" "android/app/src/main/kotlin/**/*.kt"
+
+  security-check:
+    name: Security & Manifest Check
+    runs-on: ubuntu-latest
+    env:
+      GITLEAKS_VERSION: "8.24.2"
+    steps:
+      - name: Checkout repository (full history)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Read pinned Flutter version
+        id: flutter-version
+        run: echo "version=$(tr -d '[:space:]' < .flutter-version)" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ steps.flutter-version.outputs.version }}
+          channel: stable
+          cache: true
+
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
+      - name: Run workspace secret hygiene check
+        run: python3 tools/check_secrets.py
+
+      - name: Cache gitleaks binary
+        id: cache-gitleaks
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/bin/gitleaks
+          key: gitleaks-${{ runner.os }}-${{ env.GITLEAKS_VERSION }}
+
+      - name: Install pinned gitleaks
+        if: steps.cache-gitleaks.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+            | tar -xz -C "$HOME/.local/bin" gitleaks
+          chmod +x "$HOME/.local/bin/gitleaks"
+
+      - name: Scan git history with gitleaks
+        run: |
+          "$HOME/.local/bin/gitleaks" detect --source . --redact --verbose --no-banner
+
+      - name: Install pub dependencies & configure Android build
+        run: |
+          flutter pub get
+          flutter gen-l10n
+          flutter build apk --release --config-only
+
+      - name: Generate merged release AndroidManifest.xml
+        run: |
+          if [ ! -f android/gradlew ]; then
+            (cd android && gradle wrapper)
+          fi
+          chmod +x android/gradlew
+          (cd android && ./gradlew :app:processReleaseMainManifest --no-daemon)
+
+      - name: Verify zero android.permission.INTERNET in release manifest
+        run: python3 tools/check_no_internet_permission.py
+
+      - name: Report outdated pub dependencies
+        if: always()
+        run: |
+          {
+            echo "## Outdated Pub Dependencies"
+            echo ""
+            echo "<details>"
+            echo "<summary><code>flutter pub outdated</code> output</summary>"
+            echo ""
+            echo '```text'
+            flutter pub outdated --no-color || true
+            echo '```'
+            echo ""
+            echo "</details>"
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,146 @@
+name: Nightly Build
+
+on:
+  push:
+    branches:
+      - main
+  schedule:
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nightly-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-nightly:
+    name: Build Nightly Universal APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Read pinned Flutter version
+        id: flutter-version
+        run: echo "version=$(tr -d '[:space:]' < .flutter-version)" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ steps.flutter-version.outputs.version }}
+          channel: stable
+          cache: true
+
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
+      - name: Install pub dependencies & generate code
+        run: |
+          flutter pub get
+          flutter gen-l10n
+          dart run build_runner build --delete-conflicting-outputs
+
+      - name: Configure Android release signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/release.keystore
+            {
+              printf 'storePassword=%s\n' "$ANDROID_KEYSTORE_PASSWORD"
+              printf 'keyPassword=%s\n' "$ANDROID_KEY_PASSWORD"
+              printf 'keyAlias=%s\n' "$ANDROID_KEY_ALIAS"
+              printf 'storeFile=release.keystore\n'
+            } > android/key.properties
+            echo "Release signing configured."
+          else
+            echo "::warning::Release keystore secrets are not configured; falling back to debug signing."
+          fi
+
+      - name: Compute nightly build metadata
+        run: |
+          BASE_VERSION="$(grep '^version:' pubspec.yaml | sed -E 's/^version:[[:space:]]*([^+[:space:]]+).*/\1/')"
+          SHORT_SHA="$(git rev-parse --short HEAD)"
+          BUILD_DATE="$(date -u +%Y%m%d)"
+          BUILD_NAME="${BASE_VERSION}-nightly.${BUILD_DATE}.${SHORT_SHA}"
+          {
+            echo "BUILD_NAME=${BUILD_NAME}"
+            echo "SHORT_SHA=${SHORT_SHA}"
+            echo "BUILD_DATE=${BUILD_DATE}"
+          } >> "$GITHUB_ENV"
+          echo "Building MeshTalk Nightly ${BUILD_NAME} (build ${GITHUB_RUN_NUMBER})"
+
+      - name: Build universal release APK
+        run: >-
+          flutter build apk --release
+          --build-name="$BUILD_NAME"
+          --build-number="$GITHUB_RUN_NUMBER"
+
+      - name: Verify zero android.permission.INTERNET in merged release manifest
+        run: python3 tools/check_no_internet_permission.py
+
+      - name: Package nightly artifact & SHA-256 checksums
+        run: |
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk dist/MeshTalk-nightly-universal.apk
+          (cd dist && sha256sum MeshTalk-nightly-universal.apk > SHA256SUMS.txt)
+          cat dist/SHA256SUMS.txt
+
+      - name: Generate APK size report
+        run: python3 tools/apk_size_report.py dist/ | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload nightly APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: meshtalk-nightly-apk
+          path: dist/
+          retention-days: 14
+
+      - name: Clean up signing material
+        if: always()
+        run: rm -f android/app/release.keystore android/key.properties
+
+      - name: Update rolling nightly tag
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -f nightly "${GITHUB_SHA}"
+          git push -f origin nightly
+
+      - name: Update rolling nightly pre-release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: nightly
+          name: "MeshTalk Nightly"
+          prerelease: true
+          make_latest: false
+          files: dist/*
+          body: |
+            Automated rolling nightly build from `main`.
+
+            - **Version:** `${{ env.BUILD_NAME }}`
+            - **Build number:** `${{ github.run_number }}`
+            - **Commit:** `${{ github.sha }}`
+            - **Built (UTC):** `${{ env.BUILD_DATE }}`
+
+            > **Warning:** Nightly builds are bleeding-edge development snapshots and are unaudited. Do not use for safety-critical communications.
+            > Verified zero `android.permission.INTERNET` in the merged release manifest.

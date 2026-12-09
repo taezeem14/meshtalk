@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security Vulnerability Report
+    url: https://github.com/taezeem14/meshtalk/blob/main/SECURITY.md
+    about: Do NOT open a public issue for security vulnerabilities. Follow our private disclosure instructions in SECURITY.md.

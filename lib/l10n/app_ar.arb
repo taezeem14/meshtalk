@@ -1,0 +1,15 @@
+{
+  "@@locale": "ar",
+  "appTitle": "ميش توك",
+  "tagline": "مراسلة شبكية مشفرة دون إنترنت — بلا شريحة وبلا خوادم",
+  "galleryTitle": "معرض نظام التصميم",
+  "statusQueued": "في الانتظار",
+  "statusRelayed": "تم التمرير",
+  "statusDelivered": "تم التسليم",
+  "statusExpired": "منتهي الصلاحية",
+  "statusFailed": "فشل",
+  "peersNearby": "{count, plural, =0{لا يوجد أقران قريبون} =1{قرين واحد قريب} other{{count} أقران قريبون}}",
+  "safetyNumberTitle": "رقم الأمان",
+  "verifiedBadge": "موثّق",
+  "unverifiedBadge": "غير موثّق"
+}

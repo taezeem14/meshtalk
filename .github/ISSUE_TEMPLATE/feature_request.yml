@@ -1,0 +1,65 @@
+name: Feature Request
+description: Propose a new capability, UX improvement, or protocol enhancement for MeshTalk.
+title: "[Feature]: "
+labels:
+  - enhancement
+  - triage
+body:
+  - type: markdown
+    attributes:
+      value: |
+        MeshTalk is strictly **offline-first** (zero `INTERNET` permission), end-to-end encrypted, and designed for resource-constrained Android mesh networks. Please consider offline and privacy impacts below.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem Statement / Use Case
+      description: What user problem or mesh scenario does this feature solve?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe the desired behavior, UX flow, or technical approach.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered
+      description: Any alternative designs or workarounds you considered.
+    validations:
+      required: false
+
+  - type: dropdown
+    id: offline_compatibility
+    attributes:
+      label: Offline & No-Internet Compatibility
+      description: Can this feature operate 100% offline without `android.permission.INTERNET`?
+      options:
+        - Yes — works 100% offline with zero network/internet permission
+        - Partially — needs design adjustment to remain strictly offline
+        - Unsure — needs architecture review
+    validations:
+      required: true
+
+  - type: textarea
+    id: privacy_impact
+    attributes:
+      label: Privacy, Metadata & Battery Impact
+      description: Does this expose new metadata to relays, change cryptographic guarantees, or affect background battery usage?
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Alignment Checks
+      options:
+        - label: I understand MeshTalk will never add `android.permission.INTERNET` or cloud relay servers.
+          required: true
+        - label: I searched existing issues and roadmap docs for similar proposals.
+          required: true

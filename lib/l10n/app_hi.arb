@@ -1,0 +1,15 @@
+{
+  "@@locale": "hi",
+  "appTitle": "मेशटॉक",
+  "tagline": "ऑफ़लाइन एन्क्रिप्टेड मेश मैसेजिंग — बिना इंटरनेट, बिना सिम, बिना सर्वर",
+  "galleryTitle": "डिज़ाइन सिस्टम गैलरी",
+  "statusQueued": "कतार में",
+  "statusRelayed": "आगे भेजा गया",
+  "statusDelivered": "पहुँच गया",
+  "statusExpired": "समय समाप्त",
+  "statusFailed": "विफल",
+  "peersNearby": "{count, plural, =0{आस-पास कोई नहीं} =1{1 साथी पास है} other{{count} साथी पास हैं}}",
+  "safetyNumberTitle": "सुरक्षा संख्या",
+  "verifiedBadge": "सत्यापित",
+  "unverifiedBadge": "असत्यापित"
+}
