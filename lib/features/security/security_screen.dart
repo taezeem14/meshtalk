@@ -8,9 +8,10 @@ import 'package:go_router/go_router.dart';
 import 'package:meshtalk/core/utils/result.dart';
 import 'package:meshtalk/design_system/design_system.dart';
 import 'package:meshtalk/features/app_state/mesh_app_controller.dart';
+import 'package:meshtalk/l10n/generated/app_localizations.dart';
 
 /// Security center: contact verification overview, Argon2id encrypted identity
-/// backup export/restore, app-lock preference, and confirmed Panic Wipe.
+/// backup export/restore, biometric/PIN app lock, and confirmed Panic Wipe.
 class SecurityScreen extends ConsumerStatefulWidget {
   const SecurityScreen({super.key});
 
@@ -20,11 +21,16 @@ class SecurityScreen extends ConsumerStatefulWidget {
 
 class _SecurityScreenState extends ConsumerState<SecurityScreen> {
   final TextEditingController _passphraseController = TextEditingController();
+  final TextEditingController _restoreBlobController = TextEditingController();
+  final TextEditingController _restorePassController = TextEditingController();
   bool _busy = false;
+  String? _lastExportedBackupBase64;
 
   @override
   void dispose() {
     _passphraseController.dispose();
+    _restoreBlobController.dispose();
+    _restorePassController.dispose();
     super.dispose();
   }
 
@@ -38,12 +44,63 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
     switch (res) {
       case Ok(:final value):
         final b64 = base64Encode(value);
+        setState(() => _lastExportedBackupBase64 = b64);
         unawaited(Clipboard.setData(ClipboardData(text: b64)));
         _passphraseController.clear();
         MeshToast.show(
           context,
           message:
               'Encrypted backup copied (${value.length}B, Argon2id + XChaCha20).',
+          tone: MeshToastTone.success,
+        );
+      case Err(:final failure):
+        MeshToast.show(
+          context,
+          message: failure.message,
+          tone: MeshToastTone.error,
+        );
+    }
+  }
+
+  Future<void> _restoreBackup() async {
+    final rawB64 = _restoreBlobController.text.trim();
+    final pass = _restorePassController.text;
+    if (rawB64.isEmpty) {
+      MeshToast.show(
+        context,
+        message: 'Paste an encrypted MeshTalk backup string first.',
+        tone: MeshToastTone.error,
+      );
+      return;
+    }
+
+    final Uint8List bytes;
+    try {
+      bytes = base64Decode(rawB64);
+    } on FormatException {
+      MeshToast.show(
+        context,
+        message: 'Backup text is not valid Base64.',
+        tone: MeshToastTone.error,
+      );
+      return;
+    }
+
+    setState(() => _busy = true);
+    final controller = ref.read(meshControllerProvider);
+    final res = await controller.restoreEncryptedIdentityBackup(
+      bytes: bytes,
+      passphrase: pass,
+    );
+    if (!mounted) return;
+    setState(() => _busy = false);
+    switch (res) {
+      case Ok(:final value):
+        _restoreBlobController.clear();
+        _restorePassController.clear();
+        MeshToast.show(
+          context,
+          message: 'Restored encrypted identity for ${value.displayName}.',
           tone: MeshToastTone.success,
         );
       case Err(:final failure):
@@ -92,6 +149,7 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
   @override
   Widget build(BuildContext context) {
     final controller = ref.watch(meshControllerProvider);
+    final l10n = AppLocalizations.of(context);
 
     return ListenableBuilder(
       listenable: controller,
@@ -101,7 +159,9 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
         final colors = MeshColorScheme.of(context);
 
         return Scaffold(
-          appBar: AppBar(title: const Text('Security & Privacy')),
+          appBar: AppBar(
+            title: Text(l10n?.securityTitle ?? 'Security & Privacy'),
+          ),
           body: ListView(
             padding: const EdgeInsetsDirectional.all(MeshSpacing.lg),
             children: [
@@ -149,10 +209,71 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
                       ),
                       const SizedBox(height: MeshSpacing.md),
                       PrimaryButton(
+                        key: const Key('backup_export_button'),
                         label: 'Export Encrypted Backup',
                         icon: Icons.key_rounded,
                         isLoading: _busy,
                         onPressed: _exportBackup,
+                      ),
+                      if (_lastExportedBackupBase64 != null) ...[
+                        const SizedBox(height: MeshSpacing.sm),
+                        SelectableText(
+                          _lastExportedBackupBase64!,
+                          key: const Key('backup_exported_blob_text'),
+                          maxLines: 3,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: colors.textSecondary),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: MeshSpacing.md),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.all(MeshSpacing.lg),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        l10n?.backupRestoreTitle ?? 'Restore Encrypted Backup',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: MeshSpacing.xs),
+                      Text(
+                        'Paste a previously exported Base64 MTBK backup blob '
+                        'and its passphrase to restore your identity keys.',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      const SizedBox(height: MeshSpacing.md),
+                      TextField(
+                        key: const Key('backup_restore_blob_field'),
+                        controller: _restoreBlobController,
+                        minLines: 2,
+                        maxLines: 4,
+                        decoration: const InputDecoration(
+                          labelText: 'Encrypted backup (Base64)',
+                        ),
+                      ),
+                      const SizedBox(height: MeshSpacing.sm),
+                      TextField(
+                        key: const Key('backup_restore_passphrase_field'),
+                        controller: _restorePassController,
+                        obscureText: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Backup passphrase',
+                        ),
+                      ),
+                      const SizedBox(height: MeshSpacing.md),
+                      PrimaryButton(
+                        key: const Key('backup_restore_button'),
+                        label:
+                            l10n?.backupRestoreButton ??
+                            'Restore Identity Backup',
+                        icon: Icons.restore_rounded,
+                        isLoading: _busy,
+                        onPressed: _restoreBackup,
                       ),
                     ],
                   ),
@@ -161,13 +282,15 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
               const SizedBox(height: MeshSpacing.md),
               Card(
                 child: SwitchListTile(
+                  key: const Key('app_lock_switch'),
                   secondary: Icon(
                     Icons.lock_outline_rounded,
                     color: colors.accent,
                   ),
                   title: const Text('Require App Lock'),
                   subtitle: const Text(
-                    'Biometric / device PIN lock enforced on launch (Phase 6).',
+                    'Locks automatically in background and requires biometrics '
+                    'or device PIN to unlock.',
                   ),
                   value: state.settings.appLockEnabled,
                   onChanged: (enabled) => unawaited(
@@ -186,10 +309,9 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
                     children: [
                       Text(
                         'Emergency Panic Wipe',
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(
-                              color: colors.danger,
-                            ),
+                        style: Theme.of(
+                          context,
+                        ).textTheme.titleMedium?.copyWith(color: colors.danger),
                       ),
                       const SizedBox(height: MeshSpacing.xs),
                       Text(

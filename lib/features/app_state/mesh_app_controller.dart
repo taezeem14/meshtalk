@@ -25,6 +25,7 @@ final class MeshAppState {
     this.envelopesRelayed = 0,
     this.envelopesDelivered = 0,
     this.autoStartOnBoot = false,
+    this.isLocked = false,
     this.effectiveDutyCycle,
     this.lastError,
   });
@@ -43,6 +44,7 @@ final class MeshAppState {
   final int envelopesRelayed;
   final int envelopesDelivered;
   final bool autoStartOnBoot;
+  final bool isLocked;
   final DiscoveryDutyCycle? effectiveDutyCycle;
   final String? lastError;
 
@@ -72,6 +74,7 @@ final class MeshAppState {
     int? envelopesRelayed,
     int? envelopesDelivered,
     bool? autoStartOnBoot,
+    bool? isLocked,
     DiscoveryDutyCycle? effectiveDutyCycle,
     String? lastError,
     bool clearError = false,
@@ -91,6 +94,7 @@ final class MeshAppState {
       envelopesRelayed: envelopesRelayed ?? this.envelopesRelayed,
       envelopesDelivered: envelopesDelivered ?? this.envelopesDelivered,
       autoStartOnBoot: autoStartOnBoot ?? this.autoStartOnBoot,
+      isLocked: isLocked ?? this.isLocked,
       effectiveDutyCycle: effectiveDutyCycle ?? this.effectiveDutyCycle,
       lastError: clearError ? null : (lastError ?? this.lastError),
     );
@@ -115,9 +119,10 @@ final class MeshAppDependencies {
     required this.notifications,
     required this.clock,
     required this.logger,
+    AppLockService? appLockService,
     this.extraWipeHook,
     this.expiryCleanupInterval = const Duration(minutes: 5),
-  });
+  }) : appLockService = appLockService ?? LocalAuthAppLockService();
 
   final CryptoService crypto;
   final SecureKeyStore secureKeyStore;
@@ -131,6 +136,7 @@ final class MeshAppDependencies {
   final PeerStatsRepository peerStatsRepo;
   final SettingsRepository settingsRepo;
   final LocalNotificationService notifications;
+  final AppLockService appLockService;
   final MeshClock clock;
   final RedactedLogger logger;
   final Future<void> Function()? extraWipeHook;
@@ -215,6 +221,7 @@ final class MeshAppController extends ChangeNotifier {
         contacts: contacts,
         messagesByContact: messagesMap,
         settings: settings,
+        isLocked: settings.appLockEnabled && identity != null,
       ),
     );
 
@@ -430,11 +437,37 @@ final class MeshAppController extends ChangeNotifier {
 
   /// Updates app foreground/background state so [AdaptivePowerPolicy] can
   /// boost discovery while the user has pending outgoing messages and scale
-  /// back cleanly in the background.
+  /// back cleanly in the background. When App Lock is enabled, moving to the
+  /// background immediately locks the session.
   Future<void> setAppForeground({required bool isForeground}) async {
     if (_isAppForeground == isForeground) return;
     _isAppForeground = isForeground;
+    if (!isForeground && _state.settings.appLockEnabled && _state.hasIdentity) {
+      _emit(_state.copyWith(isLocked: true));
+    }
     await _applyAdaptivePowerMode();
+  }
+
+  /// Prompts biometric or device PIN authentication via [AppLockService] and
+  /// unlocks the UI session on success.
+  Future<bool> unlockApp({
+    String localizedReason = 'Unlock MeshTalk to view encrypted messages.',
+  }) async {
+    if (!_state.isLocked) return true;
+    final authenticated = await deps.appLockService.authenticate(
+      localizedReason: localizedReason,
+    );
+    if (authenticated) {
+      _emit(_state.copyWith(isLocked: false));
+    }
+    return authenticated;
+  }
+
+  /// Locks the app immediately if an identity exists.
+  void lockAppNow() {
+    if (_state.hasIdentity && !_state.isLocked) {
+      _emit(_state.copyWith(isLocked: true));
+    }
   }
 
   Future<void> _applyAdaptivePowerMode({bool force = false}) async {

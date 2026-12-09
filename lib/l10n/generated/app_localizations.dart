@@ -173,6 +173,150 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Unverified'**
   String get unverifiedBadge;
+
+  /// No description provided for @navChats.
+  ///
+  /// In en, this message translates to:
+  /// **'Chats'**
+  String get navChats;
+
+  /// No description provided for @navContacts.
+  ///
+  /// In en, this message translates to:
+  /// **'Contacts'**
+  String get navContacts;
+
+  /// No description provided for @navMesh.
+  ///
+  /// In en, this message translates to:
+  /// **'Mesh'**
+  String get navMesh;
+
+  /// No description provided for @navSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get navSettings;
+
+  /// No description provided for @onboardingWelcome.
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome to MeshTalk'**
+  String get onboardingWelcome;
+
+  /// No description provided for @onboardingSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Message nearby family and friends with zero internet, zero SIM, zero accounts, and zero servers.'**
+  String get onboardingSubtitle;
+
+  /// No description provided for @onboardingContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue to Permissions'**
+  String get onboardingContinue;
+
+  /// No description provided for @meshStatusTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Mesh Status'**
+  String get meshStatusTitle;
+
+  /// No description provided for @meshPowerMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Power Mode'**
+  String get meshPowerMode;
+
+  /// No description provided for @powerLow.
+  ///
+  /// In en, this message translates to:
+  /// **'Low'**
+  String get powerLow;
+
+  /// No description provided for @powerBalanced.
+  ///
+  /// In en, this message translates to:
+  /// **'Balanced'**
+  String get powerBalanced;
+
+  /// No description provided for @powerMax.
+  ///
+  /// In en, this message translates to:
+  /// **'Max'**
+  String get powerMax;
+
+  /// No description provided for @meshConnectedPeers.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected Peers'**
+  String get meshConnectedPeers;
+
+  /// No description provided for @settingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get settingsTitle;
+
+  /// No description provided for @settingsLanguage.
+  ///
+  /// In en, this message translates to:
+  /// **'Language'**
+  String get settingsLanguage;
+
+  /// No description provided for @settingsTheme.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme'**
+  String get settingsTheme;
+
+  /// No description provided for @settingsSecurityTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Security & Panic Wipe'**
+  String get settingsSecurityTitle;
+
+  /// No description provided for @securityTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Security & Privacy'**
+  String get securityTitle;
+
+  /// No description provided for @appLockTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'MeshTalk is Locked'**
+  String get appLockTitle;
+
+  /// No description provided for @appLockSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Authenticate with biometrics or your device PIN to access your encrypted messages.'**
+  String get appLockSubtitle;
+
+  /// No description provided for @appLockUnlockButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock MeshTalk'**
+  String get appLockUnlockButton;
+
+  /// No description provided for @appLockFailedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Authentication failed. Please try again.'**
+  String get appLockFailedToast;
+
+  /// No description provided for @backupRestoreTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore Encrypted Backup'**
+  String get backupRestoreTitle;
+
+  /// No description provided for @backupRestoreButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore Identity Backup'**
+  String get backupRestoreButton;
 }
 
 class _AppLocalizationsDelegate

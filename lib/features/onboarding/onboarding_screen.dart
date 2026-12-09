@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:meshtalk/design_system/design_system.dart';
+import 'package:meshtalk/l10n/generated/app_localizations.dart';
 
 /// Honest first-run onboarding explaining store-and-forward mesh networking.
 class OnboardingScreen extends StatelessWidget {
@@ -10,6 +11,7 @@ class OnboardingScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = MeshColorScheme.of(context);
     final textTheme = Theme.of(context).textTheme;
+    final l10n = AppLocalizations.of(context);
 
     return Scaffold(
       body: SafeArea(
@@ -22,14 +24,15 @@ class OnboardingScreen extends StatelessWidget {
             ),
             const SizedBox(height: MeshSpacing.xl),
             Text(
-              'Welcome to MeshTalk',
+              l10n?.onboardingWelcome ?? 'Welcome to MeshTalk',
               style: textTheme.displaySmall,
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: MeshSpacing.sm),
             Text(
-              'Message nearby family and friends with zero internet, zero SIM, '
-              'zero accounts, and zero servers.',
+              l10n?.onboardingSubtitle ??
+                  'Message nearby family and friends with zero internet, zero '
+                      'SIM, zero accounts, and zero servers.',
               style: textTheme.bodyLarge?.copyWith(color: colors.textSecondary),
               textAlign: TextAlign.center,
             ),
@@ -61,7 +64,7 @@ class OnboardingScreen extends StatelessWidget {
             ),
             const SizedBox(height: MeshSpacing.xl),
             PrimaryButton(
-              label: 'Continue to Permissions',
+              label: l10n?.onboardingContinue ?? 'Continue to Permissions',
               icon: Icons.arrow_forward_rounded,
               onPressed: () => context.go('/permissions'),
             ),

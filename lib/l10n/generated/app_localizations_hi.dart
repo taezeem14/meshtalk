@@ -53,4 +53,79 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get unverifiedBadge => 'असत्यापित';
+
+  @override
+  String get navChats => 'चैट्स';
+
+  @override
+  String get navContacts => 'संपर्क';
+
+  @override
+  String get navMesh => 'मेश';
+
+  @override
+  String get navSettings => 'सेटिंग्स';
+
+  @override
+  String get onboardingWelcome => 'मेशटॉक में आपका स्वागत है';
+
+  @override
+  String get onboardingSubtitle =>
+      'बिना इंटरनेट, बिना सिम, बिना अकाउंट और बिना सर्वर के आस-पास के परिवार और दोस्तों को सुरक्षित संदेश भेजें।';
+
+  @override
+  String get onboardingContinue => 'अनुमतियों पर जाएं';
+
+  @override
+  String get meshStatusTitle => 'मेश स्थिति';
+
+  @override
+  String get meshPowerMode => 'पावर मोड';
+
+  @override
+  String get powerLow => 'कम';
+
+  @override
+  String get powerBalanced => 'संतुलित';
+
+  @override
+  String get powerMax => 'अधिकतम';
+
+  @override
+  String get meshConnectedPeers => 'जुड़े हुए साथी';
+
+  @override
+  String get settingsTitle => 'सेटिंग्स';
+
+  @override
+  String get settingsLanguage => 'भाषा';
+
+  @override
+  String get settingsTheme => 'थीम';
+
+  @override
+  String get settingsSecurityTitle => 'सुरक्षा और पैनिक वाइप';
+
+  @override
+  String get securityTitle => 'सुरक्षा और गोपनीयता';
+
+  @override
+  String get appLockTitle => 'मेशटॉक लॉक है';
+
+  @override
+  String get appLockSubtitle =>
+      'अपने एन्क्रिप्टेड संदेश खोलने के लिए बायोमेट्रिक या डिवाइस पिन से अनलॉक करें।';
+
+  @override
+  String get appLockUnlockButton => 'मेशटॉक अनलॉक करें';
+
+  @override
+  String get appLockFailedToast =>
+      'प्रमाणीकरण विफल रहा। कृपया पुनः प्रयास करें।';
+
+  @override
+  String get backupRestoreTitle => 'एन्क्रिप्टेड बैकअप पुनर्स्थापित करें';
+
+  @override
+  String get backupRestoreButton => 'पहचान बैकअप पुनर्स्थापित करें';
 }

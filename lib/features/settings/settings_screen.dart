@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:meshtalk/core/interfaces/mesh_transport.dart';
 import 'package:meshtalk/design_system/design_system.dart';
 import 'package:meshtalk/features/app_state/mesh_app_controller.dart';
+import 'package:meshtalk/l10n/generated/app_localizations.dart';
 
 /// Settings screen covering identity, routing defaults, language/RTL, theme,
 /// battery optimization guide, security center, and developer redacted log.
@@ -22,9 +23,10 @@ class SettingsScreen extends ConsumerWidget {
         final state = controller.state;
         final settings = state.settings;
         final colors = MeshColorScheme.of(context);
+        final l10n = AppLocalizations.of(context);
 
         return Scaffold(
-          appBar: AppBar(title: const Text('Settings')),
+          appBar: AppBar(title: Text(l10n?.settingsTitle ?? 'Settings')),
           body: ListView(
             padding: const EdgeInsetsDirectional.all(MeshSpacing.lg),
             children: [
@@ -135,7 +137,7 @@ class SettingsScreen extends ConsumerWidget {
                         Icons.translate_rounded,
                         color: colors.accent,
                       ),
-                      title: const Text('Language'),
+                      title: Text(l10n?.settingsLanguage ?? 'Language'),
                       trailing: DropdownButton<String>(
                         value: settings.localeCode ?? 'en',
                         underline: const SizedBox.shrink(),
@@ -173,7 +175,7 @@ class SettingsScreen extends ConsumerWidget {
                             : Icons.light_mode_outlined,
                         color: colors.accent,
                       ),
-                      title: const Text('Theme'),
+                      title: Text(l10n?.settingsTheme ?? 'Theme'),
                       trailing: SegmentedButton<ThemeMode>(
                         segments: const <ButtonSegment<ThemeMode>>[
                           ButtonSegment(
@@ -290,7 +292,9 @@ class SettingsScreen extends ConsumerWidget {
                         Icons.shield_outlined,
                         color: colors.accent,
                       ),
-                      title: const Text('Security & Panic Wipe'),
+                      title: Text(
+                        l10n?.settingsSecurityTitle ?? 'Security & Panic Wipe',
+                      ),
                       subtitle: const Text(
                         'Encrypted backup, app lock & emergency data destruction',
                       ),

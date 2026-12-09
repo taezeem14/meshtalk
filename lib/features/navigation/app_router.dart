@@ -16,6 +16,7 @@ import 'package:meshtalk/features/security/security_screen.dart';
 import 'package:meshtalk/features/settings/battery_guide_screen.dart';
 import 'package:meshtalk/features/settings/developer_log_screen.dart';
 import 'package:meshtalk/features/settings/settings_screen.dart';
+import 'package:meshtalk/l10n/generated/app_localizations.dart';
 
 /// Builds the application's [GoRouter] with a bottom-navigation shell route
 /// and automatic onboarding / identity redirect guards.
@@ -159,6 +160,7 @@ class _MeshBottomNavShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Scaffold(
       body: navigationShell,
       bottomNavigationBar: NavigationBar(
@@ -169,26 +171,26 @@ class _MeshBottomNavShell extends StatelessWidget {
             initialLocation: index == navigationShell.currentIndex,
           );
         },
-        destinations: const <NavigationDestination>[
+        destinations: <NavigationDestination>[
           NavigationDestination(
-            icon: Icon(Icons.forum_outlined),
-            selectedIcon: Icon(Icons.forum_rounded),
-            label: 'Chats',
+            icon: const Icon(Icons.forum_outlined),
+            selectedIcon: const Icon(Icons.forum_rounded),
+            label: l10n?.navChats ?? 'Chats',
           ),
           NavigationDestination(
-            icon: Icon(Icons.people_outline_rounded),
-            selectedIcon: Icon(Icons.people_rounded),
-            label: 'Contacts',
+            icon: const Icon(Icons.people_outline_rounded),
+            selectedIcon: const Icon(Icons.people_rounded),
+            label: l10n?.navContacts ?? 'Contacts',
           ),
           NavigationDestination(
-            icon: Icon(Icons.hub_outlined),
-            selectedIcon: Icon(Icons.hub_rounded),
-            label: 'Mesh',
+            icon: const Icon(Icons.hub_outlined),
+            selectedIcon: const Icon(Icons.hub_rounded),
+            label: l10n?.navMesh ?? 'Mesh',
           ),
           NavigationDestination(
-            icon: Icon(Icons.settings_outlined),
-            selectedIcon: Icon(Icons.settings_rounded),
-            label: 'Settings',
+            icon: const Icon(Icons.settings_outlined),
+            selectedIcon: const Icon(Icons.settings_rounded),
+            label: l10n?.navSettings ?? 'Settings',
           ),
         ],
       ),
