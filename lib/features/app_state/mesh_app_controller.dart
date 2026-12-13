@@ -20,6 +20,7 @@ final class MeshAppState {
     this.themeMode = ThemeMode.dark,
     this.transportHealth = TransportHealth.stopped,
     this.connectedPeerIds = const <String>[],
+    this.discoveredPeers = const <String, String?>{},
     this.relayQueueCount = 0,
     this.relayStorageBytes = 0,
     this.envelopesRelayed = 0,
@@ -39,6 +40,7 @@ final class MeshAppState {
   final ThemeMode themeMode;
   final TransportHealth transportHealth;
   final List<String> connectedPeerIds;
+  final Map<String, String?> discoveredPeers;
   final int relayQueueCount;
   final int relayStorageBytes;
   final int envelopesRelayed;
@@ -69,6 +71,7 @@ final class MeshAppState {
     ThemeMode? themeMode,
     TransportHealth? transportHealth,
     List<String>? connectedPeerIds,
+    Map<String, String?>? discoveredPeers,
     int? relayQueueCount,
     int? relayStorageBytes,
     int? envelopesRelayed,
@@ -89,6 +92,7 @@ final class MeshAppState {
       themeMode: themeMode ?? this.themeMode,
       transportHealth: transportHealth ?? this.transportHealth,
       connectedPeerIds: connectedPeerIds ?? this.connectedPeerIds,
+      discoveredPeers: discoveredPeers ?? this.discoveredPeers,
       relayQueueCount: relayQueueCount ?? this.relayQueueCount,
       relayStorageBytes: relayStorageBytes ?? this.relayStorageBytes,
       envelopesRelayed: envelopesRelayed ?? this.envelopesRelayed,
@@ -446,6 +450,16 @@ final class MeshAppController extends ChangeNotifier {
       _emit(_state.copyWith(isLocked: true));
     }
     await _applyAdaptivePowerMode();
+    if (isForeground && _activeKeyBundle != null) {
+      if (_router == null || deps.transport.health != TransportHealth.running) {
+        await _startRouter(_activeKeyBundle!);
+      } else if (_state.connectedPeerIds.isEmpty) {
+        final t = deps.transport;
+        if (t is AndroidNearbyTransport) {
+          await t.forceRediscover();
+        }
+      }
+    }
   }
 
   /// Prompts biometric or device PIN authentication via [AppLockService] and
@@ -512,6 +526,16 @@ final class MeshAppController extends ChangeNotifier {
   }
 
   Future<void> syncNow() async {
+    final bundle = _activeKeyBundle;
+    if (bundle != null &&
+        (_router == null || deps.transport.health != TransportHealth.running)) {
+      await _startRouter(bundle);
+      return;
+    }
+    final t = deps.transport;
+    if (t is AndroidNearbyTransport) {
+      await t.forceRediscover();
+    }
     await _router?.syncConnectedPeers();
     await refreshMeshMetrics();
   }
@@ -532,6 +556,7 @@ final class MeshAppController extends ChangeNotifier {
     final r = _router;
     final connected =
         r?.connectedPeers.toList(growable: false) ?? const <String>[];
+    final discovered = r?.discoveredPeers ?? const <String, String?>{};
     final cycle = _powerPolicy.resolve(
       userPreference: _state.settings.powerMode,
       isAppForeground: _isAppForeground,
@@ -542,6 +567,7 @@ final class MeshAppController extends ChangeNotifier {
       _state.copyWith(
         transportHealth: deps.transport.health,
         connectedPeerIds: connected,
+        discoveredPeers: discovered,
         relayQueueCount: count,
         relayStorageBytes: bytes,
         envelopesRelayed: r?.metrics.envelopesStoredForRelay ?? 0,

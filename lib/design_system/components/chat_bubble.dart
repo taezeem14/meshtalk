@@ -5,7 +5,8 @@ import 'package:meshtalk/design_system/tokens/mesh_colors.dart';
 import 'package:meshtalk/design_system/tokens/mesh_radius.dart';
 import 'package:meshtalk/design_system/tokens/mesh_spacing.dart';
 
-/// Bidi-safe, RTL-aware chat message bubble with mesh delivery ticks and expiry badge.
+/// Bidi-safe, RTL-aware high-contrast monochrome chat message bubble with
+/// inverted outgoing styling, mesh delivery ticks, and expiry badge.
 class ChatBubble extends StatelessWidget {
   const ChatBubble({
     required this.body,
@@ -35,16 +36,19 @@ class ChatBubble extends StatelessWidget {
     final bubbleColor = isOutgoing
         ? colors.outgoingBubble
         : colors.incomingBubble;
+    final primaryInk = isOutgoing ? colors.outgoingInk : colors.textPrimary;
+    final secondaryInk = isOutgoing
+        ? colors.outgoingInk.withValues(alpha: 0.65)
+        : colors.textSecondary;
 
-    // Estimate paragraph direction per message so mixed English/Urdu renders cleanly.
     final isRtlText = intl.Bidi.detectRtlDirectionality(body);
     final bodyDirection = isRtlText ? TextDirection.rtl : TextDirection.ltr;
 
     final borderRadius = BorderRadiusDirectional.only(
-      topStart: const Radius.circular(MeshRadius.lg),
-      topEnd: const Radius.circular(MeshRadius.lg),
-      bottomStart: Radius.circular(isOutgoing ? MeshRadius.lg : MeshRadius.xs),
-      bottomEnd: Radius.circular(isOutgoing ? MeshRadius.xs : MeshRadius.lg),
+      topStart: const Radius.circular(20),
+      topEnd: const Radius.circular(20),
+      bottomStart: Radius.circular(isOutgoing ? 20 : 6),
+      bottomEnd: Radius.circular(isOutgoing ? 6 : 20),
     );
 
     final semanticsStatus = status != null ? ', ${status!.name}' : '';
@@ -65,17 +69,18 @@ class ChatBubble extends StatelessWidget {
             ),
             padding: const EdgeInsetsDirectional.fromSTEB(
               MeshSpacing.md,
-              MeshSpacing.sm,
+              MeshSpacing.sm + 2,
               MeshSpacing.md,
-              MeshSpacing.sm,
+              MeshSpacing.sm + 2,
             ),
             decoration: BoxDecoration(
               color: bubbleColor,
               borderRadius: borderRadius,
               border: Border.all(
                 color: isUnknownSender
-                    ? colors.warning.withValues(alpha: 0.7)
-                    : colors.border.withValues(alpha: 0.6),
+                    ? colors.accent
+                    : (isOutgoing ? Colors.transparent : colors.border),
+                width: isUnknownSender ? 1.5 : 1,
               ),
             ),
             child: Column(
@@ -90,9 +95,8 @@ class ChatBubble extends StatelessWidget {
                         child: Text(
                           senderLabel!,
                           style: textTheme.labelMedium?.copyWith(
-                            color: isUnknownSender
-                                ? colors.warning
-                                : colors.accent,
+                            color: primaryInk,
+                            fontWeight: FontWeight.w700,
                           ),
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -102,7 +106,7 @@ class ChatBubble extends StatelessWidget {
                         Icon(
                           Icons.warning_amber_rounded,
                           size: 14,
-                          color: colors.warning,
+                          color: primaryInk,
                         ),
                       ],
                     ],
@@ -120,17 +124,17 @@ class ChatBubble extends StatelessWidget {
                       vertical: MeshSpacing.xs,
                     ),
                     decoration: BoxDecoration(
-                      color: colors.background.withValues(alpha: 0.45),
+                      color: primaryInk.withValues(alpha: 0.08),
                       borderRadius: MeshRadius.borderSm,
                       border: BorderDirectional(
-                        start: BorderSide(color: colors.accent, width: 3),
+                        start: BorderSide(color: primaryInk, width: 2.5),
                       ),
                     ),
                     child: Text(
                       replyPreview!,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: textTheme.bodySmall,
+                      style: textTheme.bodySmall?.copyWith(color: secondaryInk),
                     ),
                   ),
                 ],
@@ -138,9 +142,7 @@ class ChatBubble extends StatelessWidget {
                   textDirection: bodyDirection,
                   child: Text(
                     body,
-                    style: textTheme.bodyMedium?.copyWith(
-                      color: colors.textPrimary,
-                    ),
+                    style: textTheme.bodyMedium?.copyWith(color: primaryInk),
                   ),
                 ),
                 const SizedBox(height: MeshSpacing.xs),
@@ -154,17 +156,21 @@ class ChatBubble extends StatelessWidget {
                       Text(
                         expiryCountdownLabel!,
                         style: textTheme.labelSmall?.copyWith(
-                          color: colors.warning,
+                          color: secondaryInk,
                         ),
                       ),
                     Text(
                       timestampLabel,
                       style: textTheme.labelSmall?.copyWith(
-                        color: colors.textSecondary,
+                        color: secondaryInk,
                       ),
                     ),
                     if (isOutgoing && status != null)
-                      StatusTicks(state: status!, size: 15),
+                      StatusTicks(
+                        state: status!,
+                        size: 15,
+                        colorOverride: primaryInk,
+                      ),
                   ],
                 ),
               ],

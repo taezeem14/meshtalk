@@ -1,6 +1,6 @@
 # MeshTalk Project Status
 
-**Current Milestone:** Phase 7 Complete — `v0.1.0` Release Engineering & Maintainer Handoff (Issue `#8`)  
+**Current Milestone:** `v1.0.0` — Mesh Discovery/Reliability Overhaul & Pure Monochrome Hardware-Minimalist UI Redesign  
 **Repository:** `https://github.com/taezeem14/meshtalk`  
 **Audit Status:** **UNAUDITED** (pre-1.0 experimental software)
 

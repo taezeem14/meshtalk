@@ -3,10 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:meshtalk/design_system/tokens/mesh_colors.dart';
-import 'package:meshtalk/design_system/tokens/mesh_radius.dart';
 import 'package:meshtalk/design_system/tokens/mesh_spacing.dart';
 
-/// Primary CTA button enforcing >= 48dp touch target, haptics, and loading state.
+/// Monochrome tactile stadium-pill CTA button enforcing >= 48dp touch target,
+/// haptics, loading spinner, and high-contrast destructive styling.
 class PrimaryButton extends StatelessWidget {
   const PrimaryButton({
     required this.label,
@@ -29,9 +29,9 @@ class PrimaryButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = MeshColorScheme.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final background = isDestructive ? colors.danger : colors.accent;
+    final background = isDestructive ? colors.surfaceElevated : colors.accent;
     final foreground = isDestructive
-        ? Colors.white
+        ? colors.textPrimary
         : (isDark ? MeshColors.obsidianBg : Colors.white);
 
     final button = FilledButton(
@@ -52,8 +52,10 @@ class PrimaryButton extends StatelessWidget {
           horizontal: MeshSpacing.lg,
           vertical: MeshSpacing.md,
         ),
-        shape: const RoundedRectangleBorder(
-          borderRadius: MeshRadius.borderMd,
+        shape: StadiumBorder(
+          side: isDestructive
+              ? BorderSide(color: colors.accent, width: 1.5)
+              : BorderSide.none,
         ),
       ),
       child: isLoading
@@ -77,6 +79,7 @@ class PrimaryButton extends StatelessWidget {
                   child: Text(
                     label,
                     overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                 ),
               ],

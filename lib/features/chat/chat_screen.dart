@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -10,7 +11,8 @@ import 'package:meshtalk/core/utils/result.dart';
 import 'package:meshtalk/design_system/design_system.dart';
 import 'package:meshtalk/features/app_state/mesh_app_controller.dart';
 
-/// Encrypted 1:1 chat screen with delivery ticks, expiry countdown & 2 KB cap.
+/// Monochrome encrypted 1:1 chat thread with inverted outgoing bubbles,
+/// delivery ticks, quick mesh rescan banner, and pill composer.
 class ChatScreen extends ConsumerStatefulWidget {
   const ChatScreen({required this.contactId, super.key});
 
@@ -98,10 +100,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 Text(contact.displayName, overflow: TextOverflow.ellipsis),
                 Text(
                   contact.verified
-                      ? 'Verified • E2EE Mesh'
-                      : 'Unverified contact • Tap shield to verify',
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: contact.verified ? colors.success : colors.warning,
+                      ? 'VERIFIED · E2EE MESH'
+                      : 'UNVERIFIED · TAP SHIELD TO VERIFY',
+                  style: MeshTypography.mono(
+                    fontSize: 10,
+                    color: contact.verified
+                        ? colors.textPrimary
+                        : colors.textSecondary,
                   ),
                 ),
               ],
@@ -114,7 +119,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   contact.verified
                       ? Icons.verified_user_rounded
                       : Icons.gpp_maybe_outlined,
-                  color: contact.verified ? colors.success : colors.warning,
+                  color: contact.verified
+                      ? colors.accent
+                      : colors.textSecondary,
                 ),
               ),
             ],
@@ -124,7 +131,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               if (state.connectedPeerIds.isEmpty)
                 Container(
                   width: double.infinity,
-                  color: colors.surfaceElevated,
+                  decoration: BoxDecoration(
+                    color: colors.surface,
+                    border: Border(
+                      top: BorderSide(color: colors.border),
+                      bottom: BorderSide(color: colors.border),
+                    ),
+                  ),
                   padding: const EdgeInsetsDirectional.symmetric(
                     horizontal: MeshSpacing.lg,
                     vertical: MeshSpacing.xs,
@@ -133,17 +146,21 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     children: [
                       Icon(
                         Icons.schedule_rounded,
-                        size: 16,
-                        color: colors.warning,
+                        size: 15,
+                        color: colors.textSecondary,
                       ),
                       const SizedBox(width: MeshSpacing.sm),
                       Expanded(
                         child: Text(
-                          'No peers nearby — messages queue locally until a '
+                          'No peers linked — messages queue locally until a '
                           'MeshTalk phone comes in range.',
                           style: Theme.of(context).textTheme.labelSmall
-                              ?.copyWith(color: colors.warning),
+                              ?.copyWith(color: colors.textSecondary),
                         ),
+                      ),
+                      TextButton(
+                        onPressed: () => unawaited(controller.syncNow()),
+                        child: const Text('Scan'),
                       ),
                     ],
                   ),
@@ -205,9 +222,23 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                           maxLines: 4,
                           textInputAction: TextInputAction.send,
                           onSubmitted: (_) => _send(),
-                          decoration: const InputDecoration(
+                          decoration: InputDecoration(
                             hintText: 'Encrypted offline message…',
                             isDense: true,
+                            border: const OutlineInputBorder(
+                              borderRadius: MeshRadius.borderPill,
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: MeshRadius.borderPill,
+                              borderSide: BorderSide(color: colors.border),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: MeshRadius.borderPill,
+                              borderSide: BorderSide(
+                                color: colors.accent,
+                                width: 1.5,
+                              ),
+                            ),
                           ),
                         ),
                       ),
@@ -218,16 +249,21 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         child: IconButton.filled(
                           key: const Key('chat_send_button'),
                           tooltip: 'Send encrypted message',
+                          style: IconButton.styleFrom(
+                            backgroundColor: colors.accent,
+                            foregroundColor: colors.outgoingInk,
+                          ),
                           onPressed: _sending ? null : _send,
                           icon: _sending
-                              ? const SizedBox(
+                              ? SizedBox(
                                   width: 18,
                                   height: 18,
                                   child: CircularProgressIndicator(
                                     strokeWidth: 2,
+                                    color: colors.outgoingInk,
                                   ),
                                 )
-                              : const Icon(Icons.send_rounded),
+                              : const Icon(Icons.arrow_upward_rounded),
                         ),
                       ),
                     ],

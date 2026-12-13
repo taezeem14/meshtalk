@@ -155,6 +155,7 @@ final class MeshRouter {
 
   final Map<String, SyncSession> _sessions = <String, SyncSession>{};
   final Set<String> _connectedPeers = <String>{};
+  final Map<String, String?> _discoveredPeers = <String, String?>{};
   final Map<String, MessageDeliveryStatus> _outboxStatus =
       <String, MessageDeliveryStatus>{};
 
@@ -179,6 +180,10 @@ final class MeshRouter {
       _statusController.stream;
 
   Set<String> get connectedPeers => Set<String>.unmodifiable(_connectedPeers);
+
+  /// Currently advertising peers seen by the transport (`peerId -> name`).
+  Map<String, String?> get discoveredPeers =>
+      Map<String, String?>.unmodifiable(_discoveredPeers);
 
   MessageDeliveryStatus? statusOf(String msgIdHex) => _outboxStatus[msgIdHex];
 
@@ -215,6 +220,7 @@ final class MeshRouter {
     }
     _sessions.clear();
     _connectedPeers.clear();
+    _discoveredPeers.clear();
     await transport.stop();
   }
 
@@ -293,10 +299,15 @@ final class MeshRouter {
     if (_disposed) return;
     switch (event) {
       case PeerDiscovered():
+        _discoveredPeers[event.peerId] = event.endpointName;
         logger.debug('Router', 'Peer discovered: ${event.peerId}');
       case PeerLost():
-        _connectedPeers.remove(event.peerId);
-        _sessions.remove(event.peerId)?.abort('peer_lost');
+        // PeerLost only indicates the remote advertising beacon is no longer
+        // visible (which happens normally during Wi-Fi Direct upgrades or
+        // discovery pauses). Never tear down a live connected link here; only
+        // LinkDown signals an actual transport disconnect.
+        _discoveredPeers.remove(event.peerId);
+        logger.debug('Router', 'Peer beacon lost: ${event.peerId}');
       case LinkUp():
         if (rateLimiter.isBlocked(event.peerId)) {
           logger.warning(

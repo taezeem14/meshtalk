@@ -1,6 +1,10 @@
 package dev.taezeem14.meshtalk
 
+import android.bluetooth.BluetoothAdapter
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -20,6 +24,7 @@ import com.google.android.gms.nearby.connection.PayloadCallback
 import com.google.android.gms.nearby.connection.PayloadTransferUpdate
 import com.google.android.gms.nearby.connection.Strategy
 import io.flutter.plugin.common.EventChannel
+import kotlin.random.Random
 
 class NearbyBridge(
     context: Context,
@@ -27,12 +32,14 @@ class NearbyBridge(
 ) {
     enum class PowerMode(
         val wireName: String,
-        val onDurationMs: Long,
-        val offDurationMs: Long,
+        val discoveryOnMs: Long,
+        val discoveryOffMs: Long,
+        val keepAdvertisingContinuous: Boolean,
+        val staleRefreshMs: Long,
     ) {
-        LOW("low", 15_000L, 45_000L),
-        BALANCED("balanced", 25_000L, 15_000L),
-        MAX_REACH("maxReach", 0L, 0L),
+        LOW("low", 20_000L, 25_000L, false, 0L),
+        BALANCED("balanced", 35_000L, 8_000L, true, 0L),
+        MAX_REACH("maxReach", 0L, 0L, true, 45_000L),
         ;
 
         companion object {
@@ -56,16 +63,60 @@ class NearbyBridge(
     @Volatile
     private var eventSink: EventChannel.EventSink? = null
 
+    private var wantsRunning = false
     private var isRunning = false
     private var isAdvertising = false
     private var isDiscovering = false
+    private var isStartingAdvertising = false
+    private var isStartingDiscovery = false
+    private var radioGeneration = 0L
     private var powerMode = PowerMode.BALANCED
     private var localEndpointName = "MeshTalk"
     private var retryAttempt = 0
+    private var btReceiverRegistered = false
 
     private val connectedPeers = LinkedHashSet<String>()
-    private val pendingConnections = LinkedHashSet<String>()
+    private val pendingConnections = LinkedHashMap<String, Long>()
     private val discoveredPeers = LinkedHashMap<String, String>()
+    private val peerRetryCounts = LinkedHashMap<String, Int>()
+    private val peerConnectRunnables = LinkedHashMap<String, Runnable>()
+
+    private val bluetoothStateReceiver =
+        object : BroadcastReceiver() {
+            override fun onReceive(
+                context: Context?,
+                intent: Intent?,
+            ) {
+                if (intent?.action != BluetoothAdapter.ACTION_STATE_CHANGED) return
+                val state =
+                    intent.getIntExtra(
+                        BluetoothAdapter.EXTRA_STATE,
+                        BluetoothAdapter.ERROR,
+                    )
+                runOnMain {
+                    when (state) {
+                        BluetoothAdapter.STATE_ON -> {
+                            if (wantsRunning && !isRunning) {
+                                Log.i(TAG, "Bluetooth re-enabled; automatically resuming mesh radio.")
+                                resumeAfterBluetoothReady()
+                            } else if (isRunning) {
+                                forceRediscover()
+                            }
+                        }
+                        BluetoothAdapter.STATE_OFF, BluetoothAdapter.STATE_TURNING_OFF -> {
+                            if (isRunning) {
+                                isRunning = false
+                                radioGeneration++
+                                cancelScheduledTimers()
+                                stopAdvertisingInternal()
+                                stopDiscoveryInternal()
+                                emitHealthChanged("bluetoothOff", "Bluetooth radio is turned off.")
+                            }
+                        }
+                    }
+                }
+            }
+        }
 
     private val pauseCycleRunnable =
         Runnable {
@@ -75,6 +126,23 @@ class NearbyBridge(
     private val resumeCycleRunnable =
         Runnable {
             beginRadioCycle()
+        }
+
+    private val staleRefreshRunnable =
+        Runnable {
+            if (!isRunning) return@Runnable
+            if (connectedPeers.isEmpty()) {
+                Log.i(TAG, "Refreshing Nearby discovery to prevent OEM BLE scan throttling.")
+                refreshDiscoveryOnly()
+            }
+            scheduleStaleRefreshIfNeeded()
+        }
+
+    private val pendingWatchdogRunnable =
+        Runnable {
+            if (!isRunning) return@Runnable
+            expireStalePendingConnections()
+            mainHandler.postDelayed(pendingWatchdogRunnable, PENDING_WATCHDOG_INTERVAL_MS)
         }
 
     private val retryRadioRunnable =
@@ -123,13 +191,18 @@ class NearbyBridge(
             ) {
                 runOnMain {
                     val client = connectionsClient ?: return@runOnMain
-                    if (isRunning && connectedPeers.size < MAX_CONNECTED_PEERS) {
-                        pendingConnections.add(endpointId)
+                    // Remote peer initiated first — cancel any deferred fallback initiation.
+                    cancelPeerConnectRunnable(endpointId)
+                    if (isRunning &&
+                        (connectedPeers.contains(endpointId) || connectedPeers.size < MAX_CONNECTED_PEERS)
+                    ) {
+                        pendingConnections[endpointId] = System.currentTimeMillis()
                         client
                             .acceptConnection(endpointId, payloadCallback)
                             .addOnFailureListener {
                                 runOnMain {
                                     pendingConnections.remove(endpointId)
+                                    schedulePeerReconnectIfDiscovered(endpointId)
                                 }
                             }
                     } else {
@@ -145,8 +218,10 @@ class NearbyBridge(
             ) {
                 runOnMain {
                     pendingConnections.remove(endpointId)
+                    cancelPeerConnectRunnable(endpointId)
                     when (val statusCode = result.status.statusCode) {
                         ConnectionsStatusCodes.STATUS_OK -> {
+                            peerRetryCounts.remove(endpointId)
                             val atCapacity =
                                 connectedPeers.size >= MAX_CONNECTED_PEERS &&
                                     !connectedPeers.contains(endpointId)
@@ -169,7 +244,9 @@ class NearbyBridge(
                             emitLinkDown(endpointId, "rejected")
                         }
                         else -> {
+                            Log.w(TAG, "Connection to $endpointId failed with status=$statusCode")
                             emitLinkDown(endpointId, "connection_error_$statusCode")
+                            schedulePeerReconnectIfDiscovered(endpointId)
                         }
                     }
                 }
@@ -178,10 +255,12 @@ class NearbyBridge(
             override fun onDisconnected(endpointId: String) {
                 runOnMain {
                     pendingConnections.remove(endpointId)
+                    cancelPeerConnectRunnable(endpointId)
                     if (connectedPeers.remove(endpointId)) {
                         onPeerCountChanged(connectedPeers.size)
                     }
                     emitLinkDown(endpointId, "disconnected")
+                    schedulePeerReconnectIfDiscovered(endpointId)
                 }
             }
         }
@@ -194,6 +273,7 @@ class NearbyBridge(
             ) {
                 runOnMain {
                     discoveredPeers[endpointId] = info.endpointName
+                    peerRetryCounts.remove(endpointId)
                     emitEvent(
                         mapOf(
                             "type" to "peerDiscovered",
@@ -202,13 +282,15 @@ class NearbyBridge(
                             "timestampMs" to System.currentTimeMillis(),
                         ),
                     )
-                    maybeRequestConnection(endpointId)
+                    scheduleTieBrokenConnection(endpointId, info.endpointName)
                 }
             }
 
             override fun onEndpointLost(endpointId: String) {
                 runOnMain {
                     discoveredPeers.remove(endpointId)
+                    peerRetryCounts.remove(endpointId)
+                    cancelPeerConnectRunnable(endpointId)
                     emitEvent(
                         mapOf(
                             "type" to "peerLost",
@@ -230,6 +312,10 @@ class NearbyBridge(
         mode: PowerMode,
         endpointName: String,
     ): BridgeResult {
+        powerMode = mode
+        localEndpointName = endpointName.ifBlank { "MeshTalk" }
+        ensureBluetoothReceiverRegistered()
+
         val playServices = PermissionHelper.checkPlayServices(appContext)
         if (playServices["available"] != true) {
             val detail =
@@ -245,29 +331,33 @@ class NearbyBridge(
             return BridgeResult.Failure("PERMISSION_DENIED", detail)
         }
 
+        wantsRunning = true
         if (!PermissionHelper.isBluetoothEnabled(appContext)) {
             val detail = "Bluetooth adapter is turned off."
             emitHealthChanged("bluetoothOff", detail)
             return BridgeResult.Failure("BLUETOOTH_OFF", detail)
         }
 
-        powerMode = mode
-        localEndpointName = endpointName.ifBlank { "MeshTalk" }
         isRunning = true
         retryAttempt = 0
+        radioGeneration++
 
         getOrCreateClient()
         beginRadioCycle()
+        startPendingWatchdog()
         emitHealthChanged("running", null)
         return BridgeResult.Success
     }
 
     fun stop() {
+        wantsRunning = false
         cancelScheduledTimers()
+        cancelAllPeerConnectRunnables()
         val hadActiveState =
             isRunning || isAdvertising || isDiscovering || connectedPeers.isNotEmpty()
         isRunning = false
         retryAttempt = 0
+        radioGeneration++
         stopAdvertisingInternal()
         stopDiscoveryInternal()
         try {
@@ -277,6 +367,7 @@ class NearbyBridge(
         }
         pendingConnections.clear()
         discoveredPeers.clear()
+        peerRetryCounts.clear()
         if (connectedPeers.isNotEmpty()) {
             connectedPeers.clear()
         }
@@ -286,11 +377,42 @@ class NearbyBridge(
         }
     }
 
+    fun dispose() {
+        stop()
+        unregisterBluetoothReceiver()
+    }
+
     fun setPowerMode(mode: PowerMode) {
+        if (powerMode == mode && isRunning) return
         powerMode = mode
         if (!isRunning) return
         cancelScheduledTimers()
         beginRadioCycle()
+    }
+
+    /**
+     * Forces a fresh discovery sweep and retries connecting to any discovered
+     * peers that are not currently connected. Safe to invoke from the UI's
+     * Sync / Rescan button or when returning to the foreground.
+     */
+    fun forceRediscover(): BridgeResult {
+        if (!isRunning) {
+            return if (wantsRunning) {
+                start(powerMode, localEndpointName)
+            } else {
+                BridgeResult.Failure("TRANSPORT_NOT_RUNNING", "Transport is not running.")
+            }
+        }
+        peerRetryCounts.clear()
+        expireStalePendingConnections(forceAll = true)
+        refreshDiscoveryOnly()
+        startAdvertisingIfNeeded()
+        for ((peerId, peerName) in discoveredPeers.toMap()) {
+            if (!connectedPeers.contains(peerId)) {
+                scheduleTieBrokenConnection(peerId, peerName)
+            }
+        }
+        return BridgeResult.Success
     }
 
     fun sendBytes(
@@ -340,10 +462,23 @@ class NearbyBridge(
         if (peerId.isBlank()) return
         connectionsClient?.disconnectFromEndpoint(peerId)
         pendingConnections.remove(peerId)
+        cancelPeerConnectRunnable(peerId)
         if (connectedPeers.remove(peerId)) {
             onPeerCountChanged(connectedPeers.size)
             emitLinkDown(peerId, "local_disconnect")
         }
+    }
+
+    private fun resumeAfterBluetoothReady() {
+        if (!PermissionHelper.hasRequiredTransportPermissions(appContext)) return
+        if (!PermissionHelper.isBluetoothEnabled(appContext)) return
+        isRunning = true
+        retryAttempt = 0
+        radioGeneration++
+        getOrCreateClient()
+        beginRadioCycle()
+        startPendingWatchdog()
+        emitHealthChanged("running", null)
     }
 
     private fun getOrCreateClient(): ConnectionsClient {
@@ -358,26 +493,82 @@ class NearbyBridge(
         if (!isRunning) return
         mainHandler.removeCallbacks(pauseCycleRunnable)
         mainHandler.removeCallbacks(resumeCycleRunnable)
+        mainHandler.removeCallbacks(staleRefreshRunnable)
         startAdvertisingIfNeeded()
         startDiscoveryIfNeeded()
-        if (powerMode.onDurationMs > 0L) {
-            mainHandler.postDelayed(pauseCycleRunnable, powerMode.onDurationMs)
+        if (powerMode.discoveryOnMs > 0L) {
+            val jitter = Random.nextLong(-CYCLE_JITTER_MS, CYCLE_JITTER_MS + 1)
+            val delay = (powerMode.discoveryOnMs + jitter).coerceAtLeast(10_000L)
+            mainHandler.postDelayed(pauseCycleRunnable, delay)
+        } else {
+            scheduleStaleRefreshIfNeeded()
         }
     }
 
     private fun pauseRadioCycle() {
         if (!isRunning) return
         mainHandler.removeCallbacks(retryRadioRunnable)
-        stopAdvertisingInternal()
+        if (!powerMode.keepAdvertisingContinuous) {
+            stopAdvertisingInternal()
+        }
         stopDiscoveryInternal()
-        if (powerMode.offDurationMs > 0L) {
-            mainHandler.postDelayed(resumeCycleRunnable, powerMode.offDurationMs)
+        if (powerMode.discoveryOffMs > 0L) {
+            val jitter = Random.nextLong(-CYCLE_JITTER_MS, CYCLE_JITTER_MS + 1)
+            val delay = (powerMode.discoveryOffMs + jitter).coerceAtLeast(3_000L)
+            mainHandler.postDelayed(resumeCycleRunnable, delay)
+        }
+    }
+
+    private fun refreshDiscoveryOnly() {
+        if (!isRunning) return
+        radioGeneration++
+        stopDiscoveryInternal()
+        mainHandler.postDelayed(
+            {
+                if (isRunning) {
+                    startDiscoveryIfNeeded()
+                }
+            },
+            350L,
+        )
+    }
+
+    private fun scheduleStaleRefreshIfNeeded() {
+        mainHandler.removeCallbacks(staleRefreshRunnable)
+        if (isRunning && powerMode.staleRefreshMs > 0L) {
+            mainHandler.postDelayed(staleRefreshRunnable, powerMode.staleRefreshMs)
+        }
+    }
+
+    private fun startPendingWatchdog() {
+        mainHandler.removeCallbacks(pendingWatchdogRunnable)
+        mainHandler.postDelayed(pendingWatchdogRunnable, PENDING_WATCHDOG_INTERVAL_MS)
+    }
+
+    private fun expireStalePendingConnections(forceAll: Boolean = false) {
+        val now = System.currentTimeMillis()
+        val expired =
+            pendingConnections.entries
+                .filter { forceAll || (now - it.value) >= PENDING_TIMEOUT_MS }
+                .map { it.key }
+        for (peerId in expired) {
+            pendingConnections.remove(peerId)
+            if (!connectedPeers.contains(peerId)) {
+                try {
+                    connectionsClient?.disconnectFromEndpoint(peerId)
+                } catch (_: Exception) {
+                    // Best-effort cleanup of hung connection attempt.
+                }
+                schedulePeerReconnectIfDiscovered(peerId)
+            }
         }
     }
 
     private fun startAdvertisingIfNeeded() {
-        if (!isRunning || isAdvertising) return
+        if (!isRunning || isAdvertising || isStartingAdvertising) return
         val client = getOrCreateClient()
+        val generation = radioGeneration
+        isStartingAdvertising = true
         val options = AdvertisingOptions.Builder().setStrategy(STRATEGY).build()
         try {
             client
@@ -388,6 +579,8 @@ class NearbyBridge(
                     options,
                 ).addOnSuccessListener {
                     runOnMain {
+                        isStartingAdvertising = false
+                        if (!isRunning || generation != radioGeneration) return@runOnMain
                         isAdvertising = true
                         if (isDiscovering) {
                             retryAttempt = 0
@@ -395,17 +588,22 @@ class NearbyBridge(
                     }
                 }.addOnFailureListener { exc ->
                     runOnMain {
+                        isStartingAdvertising = false
+                        if (!isRunning || generation != radioGeneration) return@runOnMain
                         handleRadioFailure("advertising", exc)
                     }
                 }
         } catch (_: SecurityException) {
+            isStartingAdvertising = false
             handleRevokedPermissions()
         }
     }
 
     private fun startDiscoveryIfNeeded() {
-        if (!isRunning || isDiscovering) return
+        if (!isRunning || isDiscovering || isStartingDiscovery) return
         val client = getOrCreateClient()
+        val generation = radioGeneration
+        isStartingDiscovery = true
         val options = DiscoveryOptions.Builder().setStrategy(STRATEGY).build()
         try {
             client
@@ -415,6 +613,8 @@ class NearbyBridge(
                     options,
                 ).addOnSuccessListener {
                     runOnMain {
+                        isStartingDiscovery = false
+                        if (!isRunning || generation != radioGeneration) return@runOnMain
                         isDiscovering = true
                         if (isAdvertising) {
                             retryAttempt = 0
@@ -422,17 +622,20 @@ class NearbyBridge(
                     }
                 }.addOnFailureListener { exc ->
                     runOnMain {
+                        isStartingDiscovery = false
+                        if (!isRunning || generation != radioGeneration) return@runOnMain
                         handleRadioFailure("discovery", exc)
                     }
                 }
         } catch (_: SecurityException) {
+            isStartingDiscovery = false
             handleRevokedPermissions()
         }
     }
 
     private fun stopAdvertisingInternal() {
-        if (!isAdvertising) return
         isAdvertising = false
+        isStartingAdvertising = false
         try {
             connectionsClient?.stopAdvertising()
         } catch (_: Exception) {
@@ -441,8 +644,8 @@ class NearbyBridge(
     }
 
     private fun stopDiscoveryInternal() {
-        if (!isDiscovering) return
         isDiscovering = false
+        isStartingDiscovery = false
         try {
             connectionsClient?.stopDiscovery()
         } catch (_: Exception) {
@@ -450,21 +653,89 @@ class NearbyBridge(
         }
     }
 
+    /**
+     * Deterministic lexical tie-breaker eliminates simultaneous mutual
+     * `requestConnection()` collisions in Nearby Connections P2P_CLUSTER:
+     * - Lexicographically smaller endpoint initiates immediately.
+     * - Larger endpoint waits a short fallback window (2.2s) in case the
+     *   remote phone hasn't discovered us yet (asymmetric BLE scan).
+     */
+    private fun scheduleTieBrokenConnection(
+        endpointId: String,
+        remoteEndpointName: String,
+    ) {
+        if (!isRunning) return
+        if (connectedPeers.contains(endpointId) || pendingConnections.containsKey(endpointId)) return
+        val cmp = localEndpointName.compareTo(remoteEndpointName)
+        val shouldInitiateImmediately =
+            cmp < 0 || (cmp == 0 && localEndpointName.hashCode() <= endpointId.hashCode())
+        if (shouldInitiateImmediately) {
+            maybeRequestConnection(endpointId)
+        } else {
+            cancelPeerConnectRunnable(endpointId)
+            val fallback =
+                Runnable {
+                    peerConnectRunnables.remove(endpointId)
+                    if (isRunning && discoveredPeers.containsKey(endpointId)) {
+                        maybeRequestConnection(endpointId)
+                    }
+                }
+            peerConnectRunnables[endpointId] = fallback
+            mainHandler.postDelayed(fallback, TIE_BREAKER_FALLBACK_MS)
+        }
+    }
+
+    private fun schedulePeerReconnectIfDiscovered(endpointId: String) {
+        if (!isRunning || !discoveredPeers.containsKey(endpointId)) return
+        if (connectedPeers.contains(endpointId) || pendingConnections.containsKey(endpointId)) return
+        val attempts = peerRetryCounts[endpointId] ?: 0
+        if (attempts >= MAX_PEER_RECONNECT_ATTEMPTS) return
+        peerRetryCounts[endpointId] = attempts + 1
+        val baseDelay = (PEER_RETRY_BASE_MS shl attempts).coerceAtMost(PEER_RETRY_MAX_MS)
+        val jitter = Random.nextLong(250L, 900L)
+        cancelPeerConnectRunnable(endpointId)
+        val retry =
+            Runnable {
+                peerConnectRunnables.remove(endpointId)
+                if (isRunning && discoveredPeers.containsKey(endpointId)) {
+                    maybeRequestConnection(endpointId)
+                }
+            }
+        peerConnectRunnables[endpointId] = retry
+        mainHandler.postDelayed(retry, baseDelay + jitter)
+    }
+
     private fun maybeRequestConnection(endpointId: String) {
         if (!isRunning) return
-        if (connectedPeers.contains(endpointId) || pendingConnections.contains(endpointId)) return
+        if (connectedPeers.contains(endpointId) || pendingConnections.containsKey(endpointId)) return
         if (connectedPeers.size + pendingConnections.size >= MAX_CONNECTED_PEERS) return
         val client = connectionsClient ?: return
-        pendingConnections.add(endpointId)
+        pendingConnections[endpointId] = System.currentTimeMillis()
         try {
             client
                 .requestConnection(
                     localEndpointName,
                     endpointId,
                     connectionLifecycleCallback,
-                ).addOnFailureListener {
+                ).addOnFailureListener { exc ->
                     runOnMain {
                         pendingConnections.remove(endpointId)
+                        if (exc is ApiException &&
+                            exc.statusCode == ConnectionsStatusCodes.STATUS_ALREADY_CONNECTED_TO_ENDPOINT
+                        ) {
+                            if (connectedPeers.add(endpointId)) {
+                                onPeerCountChanged(connectedPeers.size)
+                            }
+                            emitEvent(
+                                mapOf(
+                                    "type" to "linkUp",
+                                    "peerId" to endpointId,
+                                    "timestampMs" to System.currentTimeMillis(),
+                                ),
+                            )
+                            return@runOnMain
+                        }
+                        schedulePeerReconnectIfDiscovered(endpointId)
                     }
                 }
         } catch (_: SecurityException) {
@@ -491,6 +762,7 @@ class NearbyBridge(
             }
         }
         if (!PermissionHelper.isBluetoothEnabled(appContext)) {
+            isRunning = false
             emitHealthChanged("bluetoothOff", "Bluetooth radio is turned off.")
             return
         }
@@ -499,8 +771,11 @@ class NearbyBridge(
     }
 
     private fun handleRevokedPermissions() {
+        wantsRunning = false
         cancelScheduledTimers()
+        cancelAllPeerConnectRunnables()
         isRunning = false
+        radioGeneration++
         stopAdvertisingInternal()
         stopDiscoveryInternal()
         emitHealthChanged("permissionDenied", "Required nearby permissions were revoked.")
@@ -519,6 +794,43 @@ class NearbyBridge(
         mainHandler.removeCallbacks(pauseCycleRunnable)
         mainHandler.removeCallbacks(resumeCycleRunnable)
         mainHandler.removeCallbacks(retryRadioRunnable)
+        mainHandler.removeCallbacks(staleRefreshRunnable)
+        mainHandler.removeCallbacks(pendingWatchdogRunnable)
+    }
+
+    private fun cancelPeerConnectRunnable(endpointId: String) {
+        val existing = peerConnectRunnables.remove(endpointId) ?: return
+        mainHandler.removeCallbacks(existing)
+    }
+
+    private fun cancelAllPeerConnectRunnables() {
+        for (runnable in peerConnectRunnables.values) {
+            mainHandler.removeCallbacks(runnable)
+        }
+        peerConnectRunnables.clear()
+    }
+
+    private fun ensureBluetoothReceiverRegistered() {
+        if (btReceiverRegistered) return
+        try {
+            appContext.registerReceiver(
+                bluetoothStateReceiver,
+                IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED),
+            )
+            btReceiverRegistered = true
+        } catch (_: Exception) {
+            Log.w(TAG, "Could not register Bluetooth state receiver.")
+        }
+    }
+
+    private fun unregisterBluetoothReceiver() {
+        if (!btReceiverRegistered) return
+        btReceiverRegistered = false
+        try {
+            appContext.unregisterReceiver(bluetoothStateReceiver)
+        } catch (_: Exception) {
+            // Already unregistered.
+        }
     }
 
     private fun emitLinkDown(
@@ -571,5 +883,12 @@ class NearbyBridge(
         const val MAX_PAYLOAD_BYTES = 16512
         private const val INITIAL_RETRY_DELAY_MS = 1_500L
         private const val MAX_RETRY_DELAY_MS = 30_000L
+        private const val CYCLE_JITTER_MS = 2_000L
+        private const val TIE_BREAKER_FALLBACK_MS = 2_200L
+        private const val PENDING_TIMEOUT_MS = 12_000L
+        private const val PENDING_WATCHDOG_INTERVAL_MS = 5_000L
+        private const val PEER_RETRY_BASE_MS = 1_500L
+        private const val PEER_RETRY_MAX_MS = 8_000L
+        private const val MAX_PEER_RECONNECT_ATTEMPTS = 4
     }
 }

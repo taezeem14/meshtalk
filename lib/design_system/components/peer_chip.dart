@@ -6,7 +6,8 @@ import 'package:meshtalk/design_system/tokens/mesh_colors.dart';
 import 'package:meshtalk/design_system/tokens/mesh_radius.dart';
 import 'package:meshtalk/design_system/tokens/mesh_spacing.dart';
 
-/// Compact peer status chip with live link indicator and optional tap callback.
+/// Compact monochrome peer pill with solid dot (connected) vs hollow ring
+/// (discovered) link indicator.
 class PeerChip extends StatelessWidget {
   const PeerChip({
     required this.label,
@@ -27,7 +28,6 @@ class PeerChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = MeshColorScheme.of(context);
     final textTheme = Theme.of(context).textTheme;
-    final dotColor = isConnected ? colors.success : colors.warning;
 
     final content = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: MeshSpacing.minTapTarget),
@@ -37,12 +37,11 @@ class PeerChip extends StatelessWidget {
           vertical: MeshSpacing.sm,
         ),
         decoration: BoxDecoration(
-          color: colors.surfaceElevated,
+          color: colors.surface,
           borderRadius: MeshRadius.borderPill,
           border: Border.all(
-            color: isConnected
-                ? colors.accent.withValues(alpha: 0.45)
-                : colors.border,
+            color: isConnected ? colors.accent : colors.border,
+            width: isConnected ? 1.2 : 1,
           ),
         ),
         child: Row(
@@ -52,8 +51,12 @@ class PeerChip extends StatelessWidget {
               width: 10,
               height: 10,
               decoration: BoxDecoration(
-                color: dotColor,
+                color: isConnected ? colors.accent : Colors.transparent,
                 shape: BoxShape.circle,
+                border: Border.all(
+                  color: isConnected ? colors.accent : colors.textSecondary,
+                  width: 1.8,
+                ),
               ),
             ),
             const SizedBox(width: MeshSpacing.sm),
@@ -85,7 +88,9 @@ class PeerChip extends StatelessWidget {
                   if (subtitle != null)
                     Text(
                       subtitle!,
-                      style: textTheme.labelSmall,
+                      style: textTheme.labelSmall?.copyWith(
+                        color: colors.textSecondary,
+                      ),
                       overflow: TextOverflow.ellipsis,
                     ),
                 ],
