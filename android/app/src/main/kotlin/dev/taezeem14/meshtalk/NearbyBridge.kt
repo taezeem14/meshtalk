@@ -138,11 +138,13 @@ class NearbyBridge(
             scheduleStaleRefreshIfNeeded()
         }
 
-    private val pendingWatchdogRunnable =
-        Runnable {
-            if (!isRunning) return@Runnable
-            expireStalePendingConnections()
-            mainHandler.postDelayed(pendingWatchdogRunnable, PENDING_WATCHDOG_INTERVAL_MS)
+    private val pendingWatchdogRunnable: Runnable =
+        object : Runnable {
+            override fun run() {
+                if (!isRunning) return
+                expireStalePendingConnections()
+                mainHandler.postDelayed(this, PENDING_WATCHDOG_INTERVAL_MS)
+            }
         }
 
     private val retryRadioRunnable =
