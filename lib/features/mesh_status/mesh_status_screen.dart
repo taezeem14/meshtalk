@@ -7,13 +7,33 @@ import 'package:meshtalk/design_system/design_system.dart';
 import 'package:meshtalk/features/app_state/mesh_app_controller.dart';
 import 'package:meshtalk/l10n/generated/app_localizations.dart';
 
-/// Live Mesh Status screen showing radar visualization, nearby peers, queue
-/// size, relayed count, storage usage, and power mode controls.
-class MeshStatusScreen extends ConsumerWidget {
+/// Monochrome tactile hardware Mesh Radar & Status screen showing the 36-dot
+/// radar dial, connected & discovered peers, telemetry counters, and power mode.
+class MeshStatusScreen extends ConsumerStatefulWidget {
   const MeshStatusScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MeshStatusScreen> createState() => _MeshStatusScreenState();
+}
+
+class _MeshStatusScreenState extends ConsumerState<MeshStatusScreen> {
+  bool _rescanning = false;
+
+  Future<void> _rescan() async {
+    if (_rescanning) return;
+    setState(() => _rescanning = true);
+    final controller = ref.read(meshControllerProvider);
+    await controller.syncNow();
+    if (!mounted) return;
+    setState(() => _rescanning = false);
+    MeshToast.show(
+      context,
+      message: 'Mesh radio refreshed & sync triggered.',
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final controller = ref.watch(meshControllerProvider);
 
     return ListenableBuilder(
@@ -27,15 +47,51 @@ class MeshStatusScreen extends ConsumerWidget {
         final usedKb = (state.relayStorageBytes / 1024).toStringAsFixed(1);
         final capMb = (state.settings.relayStorageCapBytes / (1024 * 1024))
             .toStringAsFixed(0);
+        final connectedSet = state.connectedPeerIds.toSet();
+        final discoveredOnly = state.discoveredPeers.entries
+            .where((e) => !connectedSet.contains(e.key))
+            .toList(growable: false);
+
+        final healthBadge = switch (state.transportHealth) {
+          TransportHealth.running => 'LIVE · P2P_CLUSTER',
+          TransportHealth.starting => 'STARTING RADIO',
+          TransportHealth.bluetoothOff => 'BLUETOOTH OFF',
+          TransportHealth.permissionDenied => 'PERMISSIONS NEEDED',
+          TransportHealth.playServicesMissing => 'PLAY SERVICES MISSING',
+          TransportHealth.stopped => 'RADIO STOPPED',
+          TransportHealth.error => 'RADIO ERROR',
+        };
 
         return Scaffold(
           appBar: AppBar(
             title: Text(l10n?.meshStatusTitle ?? 'Mesh Status'),
             actions: [
-              IconButton(
-                tooltip: 'Sync now',
-                onPressed: () => unawaited(controller.syncNow()),
-                icon: const Icon(Icons.sync_rounded),
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: MeshSpacing.md),
+                child: Center(
+                  child: FilledButton.icon(
+                    key: const Key('mesh_rescan_button'),
+                    onPressed: _rescanning ? null : _rescan,
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
+                      minimumSize: const Size(0, 36),
+                    ),
+                    icon: _rescanning
+                        ? SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: colors.outgoingInk,
+                            ),
+                          )
+                        : const Icon(Icons.radar_rounded, size: 16),
+                    label: const Text('Scan'),
+                  ),
+                ),
               ),
             ],
           ),
@@ -44,31 +100,81 @@ class MeshStatusScreen extends ConsumerWidget {
             children: [
               Card(
                 child: Padding(
-                  padding: const EdgeInsetsDirectional.all(MeshSpacing.lg),
+                  padding: const EdgeInsetsDirectional.all(MeshSpacing.xl),
                   child: Column(
                     children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: colors.surfaceElevated,
+                          borderRadius: MeshRadius.borderPill,
+                          border: Border.all(
+                            color: isRunning ? colors.accent : colors.border,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 7,
+                              height: 7,
+                              decoration: BoxDecoration(
+                                color: isRunning
+                                    ? colors.accent
+                                    : Colors.transparent,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: isRunning
+                                      ? colors.accent
+                                      : colors.textSecondary,
+                                  width: 1.5,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              healthBadge,
+                              style: MeshTypography.mono(
+                                fontSize: 11,
+                                color: colors.textPrimary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: MeshSpacing.lg),
                       MeshVisualizer(
                         peerCount: state.connectedPeerIds.length,
+                        discoveredCount: state.discoveredPeers.length,
                         isActive: isRunning,
+                        size: 204,
                       ),
-                      const SizedBox(height: MeshSpacing.md),
+                      const SizedBox(height: MeshSpacing.lg),
                       Text(
                         '${state.connectedPeerIds.length} peers connected',
-                        style: textTheme.titleLarge,
-                      ),
-                      const SizedBox(height: MeshSpacing.xs),
-                      Text(
-                        'Radio health: ${state.transportHealth.name}',
-                        style: textTheme.bodySmall?.copyWith(
-                          color: isRunning ? colors.success : colors.warning,
+                        style: textTheme.headlineSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.4,
                         ),
                       ),
                       const SizedBox(height: MeshSpacing.xs),
                       Text(
-                        'Routing: '
-                        '${state.settings.featureFlags.enableSprayAndWait ? 'Binary Spray-and-Wait' : 'Bounded Epidemic'}'
-                        '${state.effectiveDutyCycle?.isForegroundBoosted == true ? ' · Foreground Boost' : ''}',
-                        style: textTheme.labelSmall?.copyWith(
+                        discoveredOnly.isEmpty
+                            ? 'Radio health: ${state.transportHealth.name}'
+                            : '${discoveredOnly.length} nearby node(s) connecting…',
+                        style: textTheme.bodySmall?.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: MeshSpacing.xs),
+                      Text(
+                        '${state.settings.featureFlags.enableSprayAndWait ? 'SPRAY-AND-WAIT' : 'EPIDEMIC'}'
+                        '${state.effectiveDutyCycle?.isForegroundBoosted == true ? ' · FG BOOST' : ''}',
+                        style: MeshTypography.mono(
+                          fontSize: 11,
                           color: colors.textSecondary,
                         ),
                       ),
@@ -81,7 +187,7 @@ class MeshStatusScreen extends ConsumerWidget {
                 children: [
                   Expanded(
                     child: _StatCard(
-                      label: 'Queued blobs',
+                      label: 'QUEUED',
                       value: '${state.relayQueueCount}',
                       icon: Icons.inventory_2_outlined,
                     ),
@@ -89,7 +195,7 @@ class MeshStatusScreen extends ConsumerWidget {
                   const SizedBox(width: MeshSpacing.sm),
                   Expanded(
                     child: _StatCard(
-                      label: 'Relayed',
+                      label: 'RELAYED',
                       value: '${state.envelopesRelayed}',
                       icon: Icons.alt_route_rounded,
                     ),
@@ -97,7 +203,7 @@ class MeshStatusScreen extends ConsumerWidget {
                   const SizedBox(width: MeshSpacing.sm),
                   Expanded(
                     child: _StatCard(
-                      label: 'Storage',
+                      label: 'STORAGE',
                       value: '$usedKb KB / $capMb MB',
                       icon: Icons.storage_rounded,
                     ),
@@ -107,7 +213,9 @@ class MeshStatusScreen extends ConsumerWidget {
               const SizedBox(height: MeshSpacing.lg),
               Text(
                 l10n?.meshPowerMode ?? 'Power Mode',
-                style: textTheme.titleMedium,
+                style: textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
               ),
               const SizedBox(height: MeshSpacing.sm),
               SegmentedButton<PowerMode>(
@@ -115,17 +223,17 @@ class MeshStatusScreen extends ConsumerWidget {
                   ButtonSegment<PowerMode>(
                     value: PowerMode.low,
                     label: Text(l10n?.powerLow ?? 'Low'),
-                    icon: const Icon(Icons.battery_saver_rounded),
+                    icon: const Icon(Icons.battery_saver_rounded, size: 18),
                   ),
                   ButtonSegment<PowerMode>(
                     value: PowerMode.balanced,
                     label: Text(l10n?.powerBalanced ?? 'Balanced'),
-                    icon: const Icon(Icons.balance_rounded),
+                    icon: const Icon(Icons.tune_rounded, size: 18),
                   ),
                   ButtonSegment<PowerMode>(
                     value: PowerMode.maxReach,
                     label: Text(l10n?.powerMax ?? 'Max'),
-                    icon: const Icon(Icons.radar_rounded),
+                    icon: const Icon(Icons.radar_rounded, size: 18),
                   ),
                 ],
                 selected: <PowerMode>{state.settings.powerMode},
@@ -141,16 +249,32 @@ class MeshStatusScreen extends ConsumerWidget {
               const SizedBox(height: MeshSpacing.lg),
               Text(
                 l10n?.meshConnectedPeers ?? 'Connected Peers',
-                style: textTheme.titleMedium,
+                style: textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
               ),
               const SizedBox(height: MeshSpacing.sm),
-              if (state.connectedPeerIds.isEmpty)
-                const Card(
+              if (state.connectedPeerIds.isEmpty && discoveredOnly.isEmpty)
+                Card(
                   child: Padding(
-                    padding: EdgeInsetsDirectional.all(MeshSpacing.lg),
-                    child: Text(
-                      'Scanning over Bluetooth LE & Wi-Fi Direct. Nearby '
-                      'MeshTalk phones connect automatically.',
+                    padding: const EdgeInsetsDirectional.all(MeshSpacing.lg),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Listening on Bluetooth LE & Wi-Fi Direct',
+                          style: textTheme.titleSmall,
+                        ),
+                        const SizedBox(height: MeshSpacing.xs),
+                        Text(
+                          'Nearby MeshTalk phones link automatically with '
+                          'collision-free tie-breaking. Keep Bluetooth ON (and '
+                          'Location ON for Android 8–12).',
+                          style: textTheme.bodySmall?.copyWith(
+                            color: colors.textSecondary,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 )
@@ -161,9 +285,15 @@ class MeshStatusScreen extends ConsumerWidget {
                   children: [
                     for (final peerId in state.connectedPeerIds)
                       PeerChip(
-                        label: peerId,
-                        subtitle: 'P2P_CLUSTER',
+                        label: state.discoveredPeers[peerId] ?? peerId,
+                        subtitle: 'LINKED · P2P',
                         isConnected: true,
+                      ),
+                    for (final entry in discoveredOnly)
+                      PeerChip(
+                        label: entry.value ?? entry.key,
+                        subtitle: 'CONNECTING…',
+                        isConnected: false,
                       ),
                   ],
                 ),
@@ -209,17 +339,25 @@ class _StatCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, size: 18, color: colors.accent),
-            const SizedBox(height: MeshSpacing.xs),
+            Icon(icon, size: 17, color: colors.accent),
+            const SizedBox(height: MeshSpacing.sm),
             Text(
               value,
-              style: textTheme.titleMedium,
+              style: MeshTypography.mono(
+                fontSize: 14,
+                color: colors.textPrimary,
+              ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
+            const SizedBox(height: 2),
             Text(
               label,
-              style: textTheme.labelSmall,
+              style: textTheme.labelSmall?.copyWith(
+                letterSpacing: 0.8,
+                fontSize: 10,
+                color: colors.textSecondary,
+              ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),

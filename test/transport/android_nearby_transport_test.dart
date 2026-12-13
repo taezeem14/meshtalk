@@ -34,6 +34,7 @@ void main() {
         switch (call.method) {
           case 'start':
           case 'setPowerMode':
+          case 'forceRediscover':
           case 'sendBytes':
           case 'setAutoStartOnBoot':
           case 'openBatteryOptimizationSettings':
@@ -100,6 +101,9 @@ void main() {
       expect(pmRes.isOk, isTrue);
       expect(transport.powerMode, PowerMode.maxReach);
 
+      final scanRes = await transport.forceRediscover();
+      expect(scanRes.isOk, isTrue);
+
       final payload = Uint8List.fromList(<int>[0x10, 0x01, 0x02, 0x03]);
       final sendRes = await transport.sendBytes('peer-9', payload);
       expect(sendRes.isOk, isTrue);
@@ -113,6 +117,7 @@ void main() {
         <String>[
           'start',
           'setPowerMode',
+          'forceRediscover',
           'sendBytes',
           'disconnectPeer',
           'stop',

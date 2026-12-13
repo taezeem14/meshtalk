@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:meshtalk/design_system/design_system.dart';
 import 'package:meshtalk/features/app_state/mesh_app_controller.dart';
 
-/// Paired contacts list with verification badges and quick QR add CTA.
+/// Monochrome paired contacts list with verification pills and quick QR pair CTA.
 class ContactsScreen extends ConsumerWidget {
   const ContactsScreen({super.key});
 
@@ -48,44 +48,56 @@ class ContactsScreen extends ConsumerWidget {
                     final c = contacts[index];
                     return Card(
                       child: ListTile(
-                        leading: CircleAvatar(
-                          backgroundColor: colors.surfaceElevated,
-                          foregroundColor: colors.accent,
+                        contentPadding: const EdgeInsetsDirectional.symmetric(
+                          horizontal: MeshSpacing.md,
+                          vertical: MeshSpacing.xs,
+                        ),
+                        leading: Container(
+                          width: 44,
+                          height: 44,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: colors.surfaceElevated,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: colors.border),
+                          ),
                           child: Text(
                             c.displayName.isEmpty
                                 ? '?'
                                 : c.displayName.characters.first.toUpperCase(),
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w700),
                           ),
                         ),
-                        title: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                c.displayName,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            Icon(
-                              c.verified
-                                  ? Icons.verified_user_rounded
-                                  : Icons.gpp_maybe_outlined,
-                              size: 18,
-                              color: c.verified
-                                  ? colors.success
-                                  : colors.warning,
-                            ),
-                          ],
+                        title: Text(
+                          c.displayName,
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w600),
+                          overflow: TextOverflow.ellipsis,
                         ),
                         subtitle: Text(
                           c.verified
-                              ? 'Verified'
-                              : 'Unverified — tap to verify',
+                              ? 'VERIFIED SAFETY NUMBER'
+                              : 'UNVERIFIED — TAP SHIELD',
+                          style: MeshTypography.mono(
+                            fontSize: 10,
+                            color: c.verified
+                                ? colors.textPrimary
+                                : colors.textSecondary,
+                          ),
                         ),
                         trailing: IconButton(
                           tooltip: 'Verify safety number',
                           onPressed: () =>
                               context.push('/contacts/${c.id}/verify'),
-                          icon: const Icon(Icons.shield_outlined),
+                          icon: Icon(
+                            c.verified
+                                ? Icons.verified_user_rounded
+                                : Icons.shield_outlined,
+                            color: c.verified
+                                ? colors.accent
+                                : colors.textSecondary,
+                          ),
                         ),
                         onTap: () => context.push('/chats/${c.id}'),
                       ),

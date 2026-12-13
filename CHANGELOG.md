@@ -7,7 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- Post-v0.1.0 roadmap tracked in [Issue #9](https://github.com/taezeem14/meshtalk/issues/9) (de-Googled BLE/Wi-Fi Direct transport, SQLCipher DB encryption, group channels, emergency broadcasts, media chunking).
+- Post-v1.0.0 roadmap tracked in [Issue #9](https://github.com/taezeem14/meshtalk/issues/9) (de-Googled BLE/Wi-Fi Direct transport, SQLCipher DB encryption, group channels, emergency broadcasts, media chunking).
+
+## [1.0.0] - 2026-12-13
+
+### Fixed (Mesh Node Detection & Link Reliability)
+- **Eliminated simultaneous `requestConnection` collisions (`NearbyBridge.kt`):** Added a deterministic lexical tie-breaker with a `2.2s` asymmetric fallback so two discovering phones no longer race and collide with `STATUS_ENDPOINT_IO_ERROR` (`8012`).
+- **Fixed `PeerLost` tearing down live links (`MeshRouter`):** `PeerLost` now only clears the advertising beacon cache (`discoveredPeers`) and never removes a live connected peer or aborts an active `SyncSession` during Wi-Fi Direct upgrades or discovery refreshes.
+- **Fixed radio duty-cycle desynchronization (`NearbyBridge.kt`):** Kept BLE advertising continuous in `Balanced` and `Max` modes, added random jitter (`±2s`) to discovery windows, and added a periodic 45s stale-scan refresh to defeat OEM BLE scan throttling.
+- **Added automatic per-peer jittered reconnect retry & 12s stuck-pending watchdog** so transient handshake errors recover automatically without blocking connection slots.
+- **Added live `BluetoothAdapter.ACTION_STATE_CHANGED` BroadcastReceiver** so turning Bluetooth back ON automatically resumes mesh advertising and discovery.
+- **Added `forceRediscover()` & radio auto-restart on `Scan` / app resume** (`MainActivity.kt`, `AndroidNearbyTransport`, `MeshAppController`), plus Android 8–12 Location-enabled status reporting in `PermissionHelper.kt`.
+
+### Changed (Full Monochrome Tactile UI Redesign)
+- **Pure-monochrome hardware-minimalist Design System** (guided by Stitch MCP & tactile industrial hardware motifs): obsidian `#0A0A0A` / matte charcoal `#141414` / pure white `#FFFFFF` in dark mode, warm gray `#EBEBEB` / pure white / jet black `#111111` in light mode, hairline `1px` borders, stadium-pill buttons/switches/segmented controls, and monochrome adaptive launcher icon.
+- **36-dot Hardware Radar Dial (`MeshVisualizer`)** with animated scanning sweep, solid linked node orbits, and hollow connecting-node indicators.
+- **Redesigned `MeshStatusScreen`, `ConversationsScreen` (with pill search & live node telemetry), `ChatScreen` (high-contrast inverted monochrome outgoing bubbles & quick-scan banner), `ContactsScreen`, and monochrome bottom navigation dock.**
 
 ## [0.1.0] - 2026-12-09
 

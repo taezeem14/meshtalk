@@ -7,11 +7,13 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.location.LocationManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.location.LocationManagerCompat
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
 
@@ -101,8 +103,25 @@ object PermissionHelper {
             "missing" to missing,
             "permanentlyDenied" to permanentlyDenied,
             "notificationsGranted" to notificationsGranted,
+            "bluetoothEnabled" to isBluetoothEnabled(context),
+            "locationEnabled" to isLocationEnabledIfRequired(context),
             "sdkInt" to sdkInt,
         )
+    }
+
+    fun isLocationEnabledIfRequired(
+        context: Context,
+        sdkInt: Int = Build.VERSION.SDK_INT,
+    ): Boolean {
+        if (sdkInt >= Build.VERSION_CODES.TIRAMISU) {
+            return true
+        }
+        return try {
+            val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+            lm != null && LocationManagerCompat.isLocationEnabled(lm)
+        } catch (_: Exception) {
+            true
+        }
     }
 
     fun isBluetoothEnabled(context: Context): Boolean =

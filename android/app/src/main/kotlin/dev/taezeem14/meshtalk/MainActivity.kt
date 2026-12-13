@@ -57,6 +57,7 @@ class MainActivity : FlutterFragmentActivity() {
             "start" -> handleStart(call, result)
             "stop" -> handleStop(result)
             "setPowerMode" -> handleSetPowerMode(call, result)
+            "forceRediscover" -> handleForceRediscover(result)
             "sendBytes" -> handleSendBytes(call, result)
             "disconnectPeer" -> handleDisconnectPeer(call, result)
             "checkPermissions" -> {
@@ -126,6 +127,20 @@ class MainActivity : FlutterFragmentActivity() {
         }
         nearbyBridge?.setPowerMode(mode)
         result.success(true)
+    }
+
+    private fun handleForceRediscover(result: MethodChannel.Result) {
+        val bridge = nearbyBridge
+        if (bridge == null) {
+            result.error("NOT_INITIALIZED", "Nearby bridge is not initialized.", null)
+            return
+        }
+        when (val res = bridge.forceRediscover()) {
+            is NearbyBridge.BridgeResult.Success -> result.success(true)
+            is NearbyBridge.BridgeResult.Failure -> {
+                result.error(res.code, res.message, null)
+            }
+        }
     }
 
     private fun handleSendBytes(
@@ -211,7 +226,7 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun onDestroy() {
         pendingPermissionResult = null
-        nearbyBridge?.stop()
+        nearbyBridge?.dispose()
         nearbyBridge?.attachEventSink(null)
         nearbyBridge = null
         MeshForegroundService.stop(applicationContext)

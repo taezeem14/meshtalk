@@ -1,47 +1,51 @@
 import 'package:flutter/material.dart';
 
-/// Core color tokens for MeshTalk's obsidian + electric cyan + amber palette.
+/// Core pure-monochrome color tokens for MeshTalk's tactile hardware aesthetic
+/// (Obsidian / Chalk dark theme & Dieter Rams Light Gray / Jet Black light
+/// theme — zero decorative colors, maximum contrast).
 abstract final class MeshColors {
-  // Dark-first obsidian surfaces
-  static const Color obsidianBg = Color(0xFF0A0D12);
-  static const Color obsidianSurface = Color(0xFF121720);
-  static const Color obsidianSurfaceElevated = Color(0xFF1A2230);
-  static const Color obsidianBorder = Color(0xFF263244);
+  // Dark-first obsidian monochrome surfaces
+  static const Color obsidianBg = Color(0xFF0A0A0A);
+  static const Color obsidianSurface = Color(0xFF141414);
+  static const Color obsidianSurfaceElevated = Color(0xFF1E1E1E);
+  static const Color obsidianBorder = Color(0xFF2C2C2C);
 
-  // Light surfaces
-  static const Color lightBg = Color(0xFFF6F8FB);
+  // Light monochrome surfaces (warm tactile hardware gray + pure white + jet black)
+  static const Color lightBg = Color(0xFFEBEBEB);
   static const Color lightSurface = Color(0xFFFFFFFF);
-  static const Color lightSurfaceElevated = Color(0xFFEBF0F7);
-  static const Color lightBorder = Color(0xFFCBD5E1);
+  static const Color lightSurfaceElevated = Color(0xFFDFDFDF);
+  static const Color lightBorder = Color(0xFFC6C6C6);
 
-  // Brand accents
-  static const Color electricCyan = Color(0xFF00E5FF);
-  static const Color electricCyanDark = Color(0xFF007A8C);
-  static const Color electricBlue = Color(0xFF3B82F6);
-  static const Color electricBlueDark = Color(0xFF1D4ED8);
+  // Pure monochrome high-contrast accents (kept constant names for API stability)
+  static const Color electricCyan = Color(0xFFFFFFFF);
+  static const Color electricCyanDark = Color(0xFF111111);
+  static const Color electricBlue = Color(0xFFB8B8B8);
+  static const Color electricBlueDark = Color(0xFF525252);
 
-  // Semantic statuses
-  static const Color warningAmber = Color(0xFFFFB020);
-  static const Color warningAmberDark = Color(0xFFB45309);
-  static const Color successGreen = Color(0xFF22C55E);
-  static const Color successGreenDark = Color(0xFF15803D);
-  static const Color dangerCrimson = Color(0xFFEF4444);
-  static const Color dangerCrimsonDark = Color(0xFFB91C1C);
+  // Monochrome semantic tonal states (differentiated by icon + luminance + border)
+  static const Color warningAmber = Color(0xFFD4D4D4);
+  static const Color warningAmberDark = Color(0xFF404040);
+  static const Color successGreen = Color(0xFFFFFFFF);
+  static const Color successGreenDark = Color(0xFF111111);
+  static const Color dangerCrimson = Color(0xFFE5E5E5);
+  static const Color dangerCrimsonDark = Color(0xFF1C1C1C);
 
-  // Text colors (AA contrast verified)
-  static const Color darkTextPrimary = Color(0xFFF1F5F9);
-  static const Color darkTextSecondary = Color(0xFF94A3B8);
-  static const Color lightTextPrimary = Color(0xFF0F172A);
-  static const Color lightTextSecondary = Color(0xFF475569);
+  // Text colors (AAA contrast verified > 12:1 on primary)
+  static const Color darkTextPrimary = Color(0xFFFAFAFA);
+  static const Color darkTextSecondary = Color(0xFF8E8E8E);
+  static const Color lightTextPrimary = Color(0xFF0D0D0D);
+  static const Color lightTextSecondary = Color(0xFF595959);
 
-  // Chat bubble backgrounds
-  static const Color darkOutgoingBubble = Color(0xFF0E3A4A);
-  static const Color darkIncomingBubble = Color(0xFF18212F);
-  static const Color lightOutgoingBubble = Color(0xFFD6F4FA);
-  static const Color lightIncomingBubble = Color(0xFFE9EEF5);
+  // Chat bubble backgrounds (inverted high-contrast outgoing vs matte incoming)
+  static const Color darkOutgoingBubble = Color(0xFFF5F5F5);
+  static const Color darkOutgoingInk = Color(0xFF0A0A0A);
+  static const Color darkIncomingBubble = Color(0xFF171717);
+  static const Color lightOutgoingBubble = Color(0xFF141414);
+  static const Color lightOutgoingInk = Color(0xFFFFFFFF);
+  static const Color lightIncomingBubble = Color(0xFFFFFFFF);
 }
 
-/// ThemeExtension exposing MeshTalk semantic color tokens across light & dark themes.
+/// ThemeExtension exposing MeshTalk semantic monochrome tokens across light & dark themes.
 @immutable
 class MeshColorScheme extends ThemeExtension<MeshColorScheme> {
   const MeshColorScheme({
@@ -58,6 +62,7 @@ class MeshColorScheme extends ThemeExtension<MeshColorScheme> {
     required this.textSecondary,
     required this.outgoingBubble,
     required this.incomingBubble,
+    this.outgoingInk = MeshColors.darkOutgoingInk,
   });
 
   static const MeshColorScheme dark = MeshColorScheme(
@@ -90,6 +95,7 @@ class MeshColorScheme extends ThemeExtension<MeshColorScheme> {
     textSecondary: MeshColors.lightTextSecondary,
     outgoingBubble: MeshColors.lightOutgoingBubble,
     incomingBubble: MeshColors.lightIncomingBubble,
+    outgoingInk: MeshColors.lightOutgoingInk,
   );
 
   final Color background;
@@ -105,6 +111,7 @@ class MeshColorScheme extends ThemeExtension<MeshColorScheme> {
   final Color textSecondary;
   final Color outgoingBubble;
   final Color incomingBubble;
+  final Color outgoingInk;
 
   static MeshColorScheme of(BuildContext context) {
     final ext = Theme.of(context).extension<MeshColorScheme>();
@@ -127,6 +134,7 @@ class MeshColorScheme extends ThemeExtension<MeshColorScheme> {
     Color? textSecondary,
     Color? outgoingBubble,
     Color? incomingBubble,
+    Color? outgoingInk,
   }) {
     return MeshColorScheme(
       background: background ?? this.background,
@@ -142,6 +150,7 @@ class MeshColorScheme extends ThemeExtension<MeshColorScheme> {
       textSecondary: textSecondary ?? this.textSecondary,
       outgoingBubble: outgoingBubble ?? this.outgoingBubble,
       incomingBubble: incomingBubble ?? this.incomingBubble,
+      outgoingInk: outgoingInk ?? this.outgoingInk,
     );
   }
 
@@ -169,6 +178,7 @@ class MeshColorScheme extends ThemeExtension<MeshColorScheme> {
           Color.lerp(outgoingBubble, other.outgoingBubble, t) ?? outgoingBubble,
       incomingBubble:
           Color.lerp(incomingBubble, other.incomingBubble, t) ?? incomingBubble,
+      outgoingInk: Color.lerp(outgoingInk, other.outgoingInk, t) ?? outgoingInk,
     );
   }
 }

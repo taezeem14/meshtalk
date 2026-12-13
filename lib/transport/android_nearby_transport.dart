@@ -184,6 +184,27 @@ final class AndroidNearbyTransport implements MeshTransport {
     }
   }
 
+  /// Requests the native Nearby bridge to refresh discovery and retry
+  /// connecting to any discovered-but-unconnected peers.
+  Future<Result<void, Failure>> forceRediscover() async {
+    if (_disposed) {
+      return const Err<void, Failure>(
+        TransportFailure(
+          code: 'TRANSPORT_DISPOSED',
+          message: 'Transport has already been disposed.',
+        ),
+      );
+    }
+    try {
+      await _methodChannel.invokeMethod<bool>('forceRediscover');
+      return const Ok<void, Failure>(null);
+    } on PlatformException catch (e) {
+      return Err<void, Failure>(_failureFromPlatformException(e));
+    } on MissingPluginException {
+      return const Ok<void, Failure>(null);
+    }
+  }
+
   @override
   Future<void> disconnectPeer(String peerId) async {
     if (_disposed) return;
